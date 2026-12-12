@@ -1,0 +1,166 @@
+# Plan Maestro de Construcción — DocOps Copilot
+
+Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejecutarse en sesiones independientes respetando estrictamente `AGENTS.md` (uso exclusivo de `pnpm`, TypeScript estricto, cero credenciales hardcodeadas, cero mocks AWS y ejecución manual de `ampx sandbox` por el usuario).
+
+---
+
+## Protocolo para cada sesión / bloque
+1. Leer `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md` y la sección del bloque activo en este documento.
+2. Ejecutar únicamente las tareas del bloque en curso.
+3. Antes de dar el bloque por terminado:
+   - Correr `pnpm run build` (y `pnpm run test` a partir del Bloque 2).
+   - Actualizar los checkboxes aquí en `docs/PLAN.md`.
+   - Documentar resultados, archivos modificados y próximos pasos en `docs/PROGRESS.md`.
+
+---
+
+## Bloque 1 — Scaffolding + Backend Core en Amplify Gen 2 (3–4 h)
+
+**Objetivo:** Tener el proyecto inicializado con `pnpm`, TypeScript estricto, Tailwind CSS Dark Cloud/FinOps configurado, y toda la infraestructura base de AWS Amplify Gen 2 lista para el primer despliegue en `ampx sandbox`.
+
+### Tareas de implementación
+- [ ] **1.1 Prerrequisitos locales verificados:** Confirmar con el usuario que completó la sección *"Antes del Bloque 1"* en `docs/AWS_SETUP.md` (`aws --version`, perfil `docops-dev` en `us-east-1`, acceso verificado a Bedrock `us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`).
+- [ ] **1.2 Inicializar proyecto base con `pnpm`:** Crear `package.json`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`), `vite.config.ts`, `index.html`, `tailwind.config.js` y `postcss.config.js`.
+- [ ] **1.3 Instalar dependencias con `pnpm`:**
+  - Frontend/Amplify: `aws-amplify`, `@aws-amplify/ui-react`, `lucide-react`, `recharts`
+  - Dev / Backend Gen 2 / SDKs v3: `@aws-amplify/backend`, `@aws-amplify/backend-cli`, `aws-cdk-lib`, `constructs`, `typescript`, `vitest`, `@aws-sdk/client-s3`, `@aws-sdk/client-textract`, `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/client-sns`, `@aws-sdk/client-cognito-identity-provider`, `@aws-amplify/backend-function`, `tsx` (para scripts `.mjs`/`.ts`).
+- [ ] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`).
+- [ ] **1.5 Implementar Auth (`amplify/auth/`):**
+  - `amplify/auth/resource.ts` (Cognito User Pool por email + grupos `OPERATOR` y `FINANCE_APPROVER` + trigger `postConfirmation`).
+  - `amplify/auth/post-confirmation/resource.ts` y `handler.ts` (`resourceGroupName: 'auth'`, asignación automática al grupo `OPERATOR`).
+- [ ] **1.6 Implementar Storage (`amplify/storage/resource.ts`):** Bucket `docopsDocuments` con permisos para `OPERATOR` y `FINANCE_APPROVER` bajo `documents/*`.
+- [ ] **1.7 Implementar Data (`amplify/data/resource.ts`):** Modelos `Document` (con GSIs `listDocumentsByFileHash` y `listDocumentsByVendorNormalized`), `AuditFinding`, `AuditEvent`, `CopilotMessage`, `TelemetryMetric`, y custom mutations `askCopilot` y `decideDocumentApproval`.
+- [ ] **1.8 Crear recursos y esqueletos iniciales de Lambdas (`amplify/functions/`):**
+  - `process-document/` (`resource.ts` + `handler.ts` inicial verificable)
+  - `copilot-chat/` (`resource.ts` + `handler.ts` inicial)
+  - `approval-action/` (`resource.ts` + `handler.ts` inicial)
+- [ ] **1.9 Ensamblar `amplify/backend.ts`:**
+  - Stack `docops-alerts` (SNS Topic `DocOpsAlertsTopic` + suscripción opcional `ALERT_EMAIL`).
+  - Configuración `eventBridgeEnabled: true` en el bucket S3 de Amplify.
+  - Políticas IAM exactas (S3 `GetObject`, Textract, Bedrock foundation-model + inference-profile, SNS `Publish`).
+  - Stack `docops-events` con regla EventBridge (`aws.s3` / `Object Created` / prefijo `documents/` → `processDocument`).
+- [ ] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con tokens Dark Cloud/FinOps para validar `pnpm run build`.
+- [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `pnpm exec ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
+
+### Criterios de Verificación del Bloque 1
+- `pnpm run build` termina con código `0` y cero errores de TypeScript estricto.
+- `git status` no muestra `.env.local` ni credenciales.
+- El usuario confirma que `pnpm exec ampx sandbox --profile docops-dev` completó el despliegue en `us-east-1`, creó las tablas DynamoDB, Cognito User Pool, Bucket S3, Topic SNS, Regla EventBridge y generó `amplify_outputs.json`.
+
+---
+
+## Bloque 2 — Pipeline IA Serverless + Lambdas + Pruebas Puras (5–6 h)
+
+**Objetivo:** Implementar toda la lógica real de auditoría financiera/contractual en AWS Lambda (SHA-256, Textract, fallback PDF multimodal, Bedrock Model Routing, cruce Contrato vs. Factura, Copiloto con citas, Aprobación RBAC y SNS), junto con los scripts de datos demo y pruebas unitarias puras.
+
+### Tareas de implementación
+- [ ] **2.1 Capa de dominio pura (`amplify/functions/shared/`):**
+  - `vendorNormalizer.ts`: normalización determinística de nombres de proveedores (`"CloudHosting LATAM S.A. de C.V."` → `"cloudhosting latam"`).
+  - `crossCheck.ts`: cálculo determinístico de sobrecobro (`invoice.totalAmount > contract.contractMonthlyCap`) y detección de discrepancias.
+  - `bedrockParser.ts`: parseo defensivo y validación de esquemas JSON devueltos por Bedrock (manejo de bloques markdown ````json`, clamping de `riskScore 0..100`, saneamiento de `severity` y `category`).
+  - `costCalculator.ts`: cálculo de `estimatedAiCostUsd` (tokens Nova Lite/Pro + tarifa referencial Textract) y `cacheSavedUsd`.
+  - `appsyncClient.ts`: factory del cliente GraphQL tipado con credenciales IAM de Lambda (`getAmplifyDataClientConfig(env)`).
+- [ ] **2.2 Implementar `amplify/functions/process-document/handler.ts` completo:**
+  - Parseo de evento EventBridge S3 (`documents/{documentId}/{fileName}`).
+  - Descarga S3 + cálculo SHA-256 (`node:crypto`) + actualización de estado `HASH_CHECKING`.
+  - Consulta GSI `listDocumentsByFileHash`: si hay duplicado, marca `FLAGGED_DUPLICATE`, `cacheHit = true`, crea `AuditFinding` (`DUPLICATE_INVOICE`), `TelemetryMetric` (`CACHE_DEDUP`), publica alerta SNS y termina sin invocar Textract ni Bedrock.
+  - Extracción Textract (`AnalyzeExpenseCommand` para facturas, `DetectDocumentTextCommand` para contratos) con fallback automático a **Bedrock Converse `document` PDF** si ocurre `UnsupportedDocumentException`.
+  - *Model Routing* en Bedrock (`us.amazon.nova-lite-v1:0` para normalización/resumen + `us.amazon.nova-pro-v1:0` para auditoría profunda y cruce con contratos existentes del mismo `vendorNormalized`).
+  - Combinación con validación aritmética pura de sobrecobros, persistencia vía AppSync IAM (`Document`, `AuditFinding`, `AuditEvent`, `TelemetryMetric`), logs CloudWatch estructurados JSON y alerta SNS si `riskLevel` es `HIGH` o `CRITICAL`.
+- [ ] **2.3 Implementar `amplify/functions/copilot-chat/handler.ts` completo:**
+  - Recuperación de cartera desde AppSync (priorizando `focusDocumentId` + contratos, facturas y hallazgos recientes).
+  - Prompt de sistema en español con grounding estricto y salida JSON con `answer` + `citations: [{ documentId, title, excerpt }]`.
+  - Invocación a Bedrock `us.amazon.nova-pro-v1:0` vía `ConverseCommand`.
+  - Persistencia en `CopilotMessage` (USER y ASSISTANT) y `TelemetryMetric` (`COPILOT_CHAT`).
+- [ ] **2.4 Implementar `amplify/functions/approval-action/handler.ts` completo:**
+  - Validación de identidad y pertenencia al grupo `FINANCE_APPROVER` desde `event.identity`.
+  - Validación de comentario obligatorio y actualización del `Document` (`APPROVED` o `REJECTED`, `reviewedByEmail`, `reviewComment`, `reviewedAt`).
+  - Registro en `AuditEvent` y publicación de notificación en SNS (`DocOpsAlertsTopic`).
+- [ ] **2.5 Pruebas unitarias puras en Vitest (`tests/unit/`):**
+  - **Sin mocks de AWS SDK:** cubrir `vendorNormalizer`, `crossCheck`, `bedrockParser` y `costCalculator`.
+  - Agregar script `"test": "vitest run"` en `package.json`.
+- [ ] **2.6 Scripts operativos (`scripts/`):**
+  - `scripts/generate-demo-docs.mjs`: genera los 3 archivos PNG reales y nítidos en `public/demo-docs/` (`contrato-cloudhosting-latam.png`, `factura-cloudhosting-sobrecobro.png`, `factura-cloudhosting-duplicada.png`).
+  - `scripts/seed-demo-users.mjs`: lee `amplify_outputs.json` y variables de entorno (o argumentos CLI, nunca hardcodeadas) para crear/actualizar las 2 cuentas demo en Cognito (`OPERATOR` y `FINANCE_APPROVER`).
+- [ ] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `pnpm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
+
+### Criterios de Verificación del Bloque 2
+- `pnpm run test` pasa el 100% de las pruebas unitarias puras (0 mocks de AWS).
+- `pnpm run build` pasa sin errores de TypeScript.
+- Los 3 archivos PNG de `public/demo-docs/` son legibles y tienen las cifras exactas (`\$1,200` contrato vs. `\$1,550` factura + duplicado exacto en bytes).
+- Verificado en AWS real (`ampx sandbox`): al procesar los 3 archivos en S3, DynamoDB/AppSync refleja `CONTRACT_OVERCHARGE` por `+\$350` y `FLAGGED_DUPLICATE` con `cacheHit = true` y costo `\$0`, y SNS recibe alerta.
+
+---
+
+## Bloque 3 — Frontend Dark Cloud/FinOps 100% Español (6–7 h)
+
+**Objetivo:** Construir la experiencia completa de usuario en React + Vite + Tailwind CSS con estética oscura Cloud/FinOps, suscripciones en vivo de AppSync, flujo RBAC completo, Copiloto con citas y vista de Telemetría AWS.
+
+### Tareas de implementación
+- [ ] **3.1 Sistema visual y configuración (`src/index.css`, `tailwind.config.js`, `src/lib/`):**
+  - Paleta `#0B1120` / `#111827` / `#1F2937`, fuentes `Inter` + `JetBrains Mono`, clases utilitarias para badges de riesgo, stepper de pipeline y scrollbars oscuras.
+  - `src/lib/amplifyClient.ts` y `src/lib/formatters.ts` (moneda USD, fechas en español, latencia ms, costos 4 decimales).
+- [ ] **3.2 Autenticación Cognito y RBAC (`src/contexts/AuthContext.tsx`, `src/components/auth/LoginView.tsx`):**
+  - Manejo de sesión real con `aws-amplify/auth` (`signIn`, `signUp`, `confirmSignUp`, `signOut`, `fetchAuthSession`).
+  - Lectura de `cognito:groups` del `accessToken.payload` para exponer `role: 'FINANCE_APPROVER' | 'OPERATOR'`.
+  - `LoginView.tsx` 100% español: login/registro estándar + panel **"Acceso Rápido para Evaluadores"** que **solo se renderiza** si existen las variables `VITE_DEMO_*`.
+- [ ] **3.3 Cabecera y KPIs FinOps (`FinOpsHeader.tsx`, `KpiStrip.tsx`):**
+  - Navegación entre 3 vistas principales: **Bandeja de Auditoría**, **Copiloto IA** y **Telemetría AWS**.
+  - Badge visible del rol activo (`Operador` vs `Director de Finanzas`).
+  - 4 tarjetas KPI en tiempo real: *Monto Total Auditado*, *Sobrecobros / Riesgo Detectado*, *Pendientes de Aprobación* y *Ahorro Caché SHA-256 / Costo IA*.
+- [ ] **3.4 Zona de Carga + Kit Demo 1-Clic (`UploadZone.tsx`, `DemoKitButton.tsx`, `src/lib/demoKit.ts`):**
+  - Drag & Drop de PDF/PNG/JPG con selector `Factura / Recibo` vs `Contrato`.
+  - Flujo obligatorio: crear registro en AppSync (`Document`) con UUID → subir a `documents/{docId}/{fileName}` con `uploadData()`.
+  - Botón **"Cargar Escenario Demo Real (3 archivos)"** que sube los 3 PNG reales de `public/demo-docs/` a S3 y muestra el progreso.
+- [ ] **3.5 Bandeja en Tiempo Real y Drawer de Detalle (`DocumentPipelineTable.tsx`, `DocumentDetailDrawer.tsx`):**
+  - Suscripción en vivo con `client.models.Document.observeQuery()`.
+  - Stepper animado por fila (`Subido → Hash → OCR Textract → Auditoría Bedrock → Listo / Duplicado`).
+  - Drawer lateral con:
+    - Preview de imagen/PDF usando URL firmada de S3 (`getUrl()`).
+    - Comparativa visual **Contrato Pactado vs. Factura Cobrada** cuando exista hallazgo `CONTRACT_OVERCHARGE`.
+    - Lista de `AuditFinding` con cita literal (`evidenceQuote`), impacto USD y acción recomendada.
+    - Bitácora cronológica `AuditEvent`.
+    - Panel de decisión RBAC: formulario Aprobar / Rechazar con comentario obligatorio habilitado **solo** para `FINANCE_APPROVER` (para `OPERATOR`, muestra estado bloqueado explicando la protección de Cognito/AppSync).
+- [ ] **3.6 Copiloto Conversacional con Citas (`CopilotPanel.tsx`):**
+  - Chat persistente por sesión en español con sugerencias de consulta rápida.
+  - Selector opcional de documento en foco (`focusDocumentId`).
+  - Renderizado de **chips de citas clicables** que abren directamente el `DocumentDetailDrawer` del documento citado.
+  - Pie técnico con modelo (`Nova Pro`), latencia y tokens.
+- [ ] **3.7 Vista de Observabilidad y Arquitectura (`AwsTelemetryView.tsx`):**
+  - Gráficas con `recharts`: distribución *Model Routing* (`Nova Lite` vs `Nova Pro` vs `Caché SHA-256`), latencias por operación y comparativa Costo IA vs Ahorro por Deduplicación.
+  - Resumen visual de los 11 servicios AWS integrados.
+
+### Criterios de Verificación del Bloque 3
+- `pnpm run build` compila con `0` errores TypeScript y bundle Vite limpio.
+- `pnpm run test` sigue en verde.
+- Con `ampx sandbox` + `pnpm run dev`, prueba completa en navegador real:
+  1. Entrar como `OPERATOR` → ejecutar Kit Demo 1-clic → ver transición en vivo sin recargar hasta `PENDING_APPROVAL` y `FLAGGED_DUPLICATE`.
+  2. Verificar sobrecobro `+$350` en la factura de CloudHosting y bloqueo de aprobación para `OPERATOR`.
+  3. Cerrar sesión, entrar como `FINANCE_APPROVER` → rechazar la factura con comentario → verificar `AuditEvent` y recepción de alerta SNS.
+  4. Consultar al Copiloto y hacer clic en la cita devuelta para abrir el documento.
+  5. Verificar gráficas con datos reales en la pestaña **Telemetría AWS**.
+
+---
+
+## Bloque 4 — Producción en Amplify Hosting + Pulido + Entregables (3–4 h)
+
+**Objetivo:** Publicar la aplicación en producción sobre **AWS Amplify Hosting** conectado a GitHub, verificar el funcionamiento público de extremo a extremo y completar todos los entregables del hackathon.
+
+### Tareas de implementación
+- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`pnpm`** (`pnpm install --frozen-lockfile`, `npx/pnpm exec ampx pipeline-deploy`, `pnpm run build`, artefactos en `dist/`).
+- [ ] **4.2 Auditoría de seguridad y limpieza Git:**
+  - Revisar `git status` y `git diff` para confirmar cero secretos, cero `.env.local`, cero `amplify_outputs.json` con datos indeseados y cero código muerto.
+  - Correr `pnpm run test` y `pnpm run build`.
+- [ ] **4.3 Publicación en GitHub + Amplify Hosting (con guía en `docs/AWS_SETUP.md`):**
+  - Conectar repositorio en AWS Amplify Hosting (`us-east-1`), configurar variables de entorno (`VITE_DEMO_*`, `BEDROCK_*`, `ALERT_EMAIL`) y ejecutar despliegue productivo.
+  - Sembrar cuentas demo sobre el User Pool de producción usando `scripts/seed-demo-users.mjs`.
+  - Confirmar suscripción SNS de producción en el correo configurado.
+- [ ] **4.4 Documentación y entregables del hackathon:**
+  - `README.md` completo en español: descripción del problema, propuesta de valor, tabla de los 11 servicios AWS, diagrama Mermaid de arquitectura, instrucciones reproducibles con `pnpm`, capturas de pantalla reales de la app desplegada y guía rápida de prueba para el jurado.
+  - `docs/video-demo-script.md`: guion cronometrado de **3 minutos exactos** alineado con cada porcentaje de la rúbrica.
+- [ ] **4.5 Smoke test final en URL pública de Amplify Hosting:** Repetir flujo completo Operador → Kit Demo → Finanzas → Copiloto → Telemetría en la URL productiva.
+
+### Criterios de Verificación del Bloque 4
+- Despliegue verde en AWS Amplify Hosting (`us-east-1`) accesible públicamente sin errores en consola del navegador.
+- Flujo E2E completo validado sobre producción (sin sandbox local).
+- `README.md`, diagrama de arquitectura, guion de video demo y capturas listos y actualizados en `docs/PROGRESS.md`.
