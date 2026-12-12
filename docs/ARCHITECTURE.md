@@ -119,6 +119,8 @@ En Amplify Gen 2, usar `triggers: { onUpload }` en `defineStorage` al mismo tiem
 | `data` | AppSync GraphQL API, Tablas DynamoDB y GSIs, Lambdas `process-document`, `copilot-chat`, `approval-action` (`resourceGroupName: 'data'`) | `auth`, `storage`, `docops-alerts` |
 | `docops-events` | `aws_events.Rule` escuchando `aws.s3` / `Object Created` del bucket `storage` con prefijo `documents/` → Target `process-document` | `storage`, `data` |
 
+> **Nota de empaquetado `pnpm` + CDK / Amplify Gen 2:** El repositorio incluye `.npmrc` con `node-linker=hoisted` (versionado en Git) y `pnpm.onlyBuiltDependencies` para `esbuild` en `package.json` (`pnpm v10+`). Esto garantiza compatibilidad determinística de `aws-cdk-lib`, `ampx sandbox` y el bundler de Lambdas en Windows y en AWS Amplify Hosting (`corepack enable` + `packageManager`).
+
 ---
 
 ## 4. Especificación de Módulos Amplify Gen 2 (`amplify/`)
@@ -546,7 +548,7 @@ new events.Rule(eventsStack, 'DocOpsS3UploadRule', {
 src/
 ├── main.tsx                        # Amplify.configure(outputs) + React root
 ├── App.tsx                         # Router de vistas principales (Auditoría / Copiloto / Telemetría AWS)
-├── index.css                       # Tokens Dark Cloud/FinOps + tipografía + animaciones
+├── index.css                       # Tailwind CSS v4 (@import "tailwindcss" + @theme tokens Dark Cloud/FinOps, vía @tailwindcss/vite; sin tailwind.config.js)
 ├── contexts/
 │   └── AuthContext.tsx             # Sesión Cognito + extracción real de cognito:groups
 ├── lib/

@@ -21,11 +21,11 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 
 ## 2. Checklist de Configuración Manual AWS (`docs/AWS_SETUP.md`)
 
-- [ ] AWS CLI v2 instalada en Windows (`aws --version`)
-- [ ] Presupuesto de seguridad creado en AWS Budgets (\$5 USD)
-- [ ] Usuario IAM `docops-dev` creado con Access Keys locales
-- [ ] Perfil `docops-dev` configurado en `us-east-1` (`aws sts get-caller-identity --profile docops-dev`)
-- [ ] Invocación de prueba Bedrock verificada (`us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`)
+- [x] AWS CLI v2 instalada en Windows (`aws --version`) — `aws-cli/2.43.7`
+- [x] Presupuesto de seguridad creado en AWS Budgets (\$5 USD)
+- [x] Usuario IAM `docops-dev` creado con Access Keys locales
+- [x] Perfil `docops-dev` configurado en `us-east-1` (`aws sts get-caller-identity --profile docops-dev`)
+- [ ] Invocación de prueba Bedrock verificada (`us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`) *(Pendiente: cuenta AWS recién creada en verificación automática < 2h; S3, CloudFormation y listado de modelos Nova en `us-east-1` ya funcionan)*
 - [ ] Primer `pnpm exec ampx sandbox --profile docops-dev` completado (Bloque 1)
 - [ ] Suscripción SNS `DocOpsAlertsTopic` confirmada en email (Bloque 1)
 - [ ] `.env.local` creado y usuarios demo sembrados en Cognito sandbox (Bloque 2)
@@ -55,6 +55,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
   - `docs/PLAN.md`
   - `docs/AWS_SETUP.md`
   - `docs/PROGRESS.md`
+- **Ajuste pre-Bloque 1 (2026-12-12):** Se resolvieron 2 alertas técnicas en los 5 documentos base antes de iniciar el Bloque 1: (1) estandarización en **Tailwind CSS v4 + `@tailwindcss/vite`** con tokens `@theme` en `src/index.css` (eliminando `tailwind.config.js` y `postcss.config.js` y completando dependencias del Bloque 1.3); (2) adopción proactiva de `.npmrc` con `node-linker=hoisted` versionado en Git junto con compatibilidad `pnpm v10` (`packageManager: "pnpm@10.17.1"`, `pnpm.onlyBuiltDependencies`, `corepack enable` en `amplify.yml` y limpieza del residuo `npx` en 4.1).
 - **Próximo paso exacto:** Usuario revisa estos 5 archivos y ejecuta los pasos *"Antes del Bloque 1"* en `docs/AWS_SETUP.md`; en una nueva conversación se inicia el **Bloque 1**.
 
 ---
@@ -113,8 +114,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- | :--- |
 | **ADR-01** | **DocOps Copilot** (Copiloto Financiero y Contractual para PyMEs) | Maximiza relevancia empresarial/tecnológica (25%) y uso orgánico de servicios AWS (35%). |
 | **ADR-02** | **11 servicios AWS** en **AWS Amplify Gen 2** (`us-east-1`) | Cubre Amplify Hosting, Cognito RBAC, S3, EventBridge, Lambda, Textract, Bedrock, AppSync, DynamoDB, SNS y CloudWatch con IaC unificado en TypeScript. |
-| **ADR-03** | **Gestor de paquetes único `pnpm`** | Estandariza scripts, lockfile único (`pnpm-lock.yaml`) y pipeline CI/CD en `amplify.yml`. |
-| **ADR-04** | **React + Vite + Tailwind Dark Cloud/FinOps (100% español)** | Despliegue rápido sin fricciones SSR con suscripciones AppSync y estética profesional legible para demo financiera. |
+| **ADR-03** | **Gestor único `pnpm` (v10) + `.npmrc` `node-linker=hoisted`** | Lockfile único (`pnpm-lock.yaml`), `.npmrc` versionado en Git para evitar fallos de `aws-cdk-lib`/`esbuild` en Windows y CI/CD, `pnpm.onlyBuiltDependencies` y `corepack enable` en `amplify.yml`. |
+| **ADR-04** | **React + Vite + Tailwind CSS v4 (`@tailwindcss/vite`) Dark Cloud/FinOps (100% español)** | Tokens oscuros en `src/index.css` con `@theme` (sin `tailwind.config.js`/`postcss.config.js`), despliegue ágil sin fricciones SSR y máxima legibilidad financiera. |
 | **ADR-05** | **Amazon Nova Lite + Nova Pro (*Model Routing*)** | Optimización costo/latencia en `us-east-1` (`us.amazon.nova-lite-v1:0` + `us.amazon.nova-pro-v1:0`), configurables vía env vars. |
 | **ADR-06** | **DAG CDK con EventBridge + SNS en stacks separados** | Evita dependencias circulares CloudFormation entre `storage` y `data` al combinar triggers S3 con AppSync IAM. |
 | **ADR-07** | **Cognito RBAC real + cuentas demo vía `VITE_DEMO_*`** | Permite prueba instantánea por el jurado manteniendo cero credenciales hardcodeadas y bloqueo real en servidor para `FINANCE_APPROVER`. |

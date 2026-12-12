@@ -20,11 +20,12 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 
 ### Tareas de implementación
 - [ ] **1.1 Prerrequisitos locales verificados:** Confirmar con el usuario que completó la sección *"Antes del Bloque 1"* en `docs/AWS_SETUP.md` (`aws --version`, perfil `docops-dev` en `us-east-1`, acceso verificado a Bedrock `us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`).
-- [ ] **1.2 Inicializar proyecto base con `pnpm`:** Crear `package.json`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`), `vite.config.ts`, `index.html`, `tailwind.config.js` y `postcss.config.js`.
+- [ ] **1.2 Inicializar proyecto base con `pnpm`:** Crear `.npmrc` (`node-linker=hoisted`, versionado en Git), `package.json` (con `"packageManager": "pnpm@10.17.1"` y `"pnpm": { "onlyBuiltDependencies": ["esbuild"] }`), `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true`), `vite.config.ts` (con `@vitejs/plugin-react` y `@tailwindcss/vite`) e `index.html`. *(Tailwind CSS v4 sin `tailwind.config.js` ni `postcss.config.js`.)*
 - [ ] **1.3 Instalar dependencias con `pnpm`:**
-  - Frontend/Amplify: `aws-amplify`, `@aws-amplify/ui-react`, `lucide-react`, `recharts`
-  - Dev / Backend Gen 2 / SDKs v3: `@aws-amplify/backend`, `@aws-amplify/backend-cli`, `aws-cdk-lib`, `constructs`, `typescript`, `vitest`, `@aws-sdk/client-s3`, `@aws-sdk/client-textract`, `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/client-sns`, `@aws-sdk/client-cognito-identity-provider`, `@aws-amplify/backend-function`, `tsx` (para scripts `.mjs`/`.ts`).
-- [ ] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`).
+  - Frontend / Amplify: `react`, `react-dom`, `aws-amplify`, `@aws-amplify/ui-react` *(opcional)*, `lucide-react`, `recharts`
+  - Dev / Vite / Tailwind v4 / Tests: `vite`, `@vitejs/plugin-react`, `tailwindcss` (v4), `@tailwindcss/vite`, `@types/react`, `@types/react-dom`, `typescript`, `vitest`, `tsx` (para scripts `.mjs`/`.ts`)
+  - Backend Amplify Gen 2 / CDK / SDKs v3: `@aws-amplify/backend`, `@aws-amplify/backend-cli`, `@aws-amplify/backend-function`, `aws-cdk-lib`, `constructs`, `@aws-sdk/client-s3`, `@aws-sdk/client-textract`, `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/client-sns`, `@aws-sdk/client-cognito-identity-provider`
+- [ ] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`). Asegurar que `.npmrc` permanezca versionado en Git (no incluido en `.gitignore`).
 - [ ] **1.5 Implementar Auth (`amplify/auth/`):**
   - `amplify/auth/resource.ts` (Cognito User Pool por email + grupos `OPERATOR` y `FINANCE_APPROVER` + trigger `postConfirmation`).
   - `amplify/auth/post-confirmation/resource.ts` y `handler.ts` (`resourceGroupName: 'auth'`, asignación automática al grupo `OPERATOR`).
@@ -39,7 +40,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Configuración `eventBridgeEnabled: true` en el bucket S3 de Amplify.
   - Políticas IAM exactas (S3 `GetObject`, Textract, Bedrock foundation-model + inference-profile, SNS `Publish`).
   - Stack `docops-events` con regla EventBridge (`aws.s3` / `Object Created` / prefijo `documents/` → `processDocument`).
-- [ ] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con tokens Dark Cloud/FinOps para validar `pnpm run build`.
+- [ ] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con `@import "tailwindcss";` y bloque `@theme` de Tailwind CSS v4 definiendo los tokens Dark Cloud/FinOps para validar `pnpm run build`.
 - [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `pnpm exec ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
 
 ### Criterios de Verificación del Bloque 1
@@ -97,7 +98,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Construir la experiencia completa de usuario en React + Vite + Tailwind CSS con estética oscura Cloud/FinOps, suscripciones en vivo de AppSync, flujo RBAC completo, Copiloto con citas y vista de Telemetría AWS.
 
 ### Tareas de implementación
-- [ ] **3.1 Sistema visual y configuración (`src/index.css`, `tailwind.config.js`, `src/lib/`):**
+- [ ] **3.1 Sistema visual y configuración (`src/index.css` con `@theme` de Tailwind v4, `vite.config.ts` con `@tailwindcss/vite`, `src/lib/`):**
   - Paleta `#0B1120` / `#111827` / `#1F2937`, fuentes `Inter` + `JetBrains Mono`, clases utilitarias para badges de riesgo, stepper de pipeline y scrollbars oscuras.
   - `src/lib/amplifyClient.ts` y `src/lib/formatters.ts` (moneda USD, fechas en español, latencia ms, costos 4 decimales).
 - [ ] **3.2 Autenticación Cognito y RBAC (`src/contexts/AuthContext.tsx`, `src/components/auth/LoginView.tsx`):**
@@ -147,7 +148,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Publicar la aplicación en producción sobre **AWS Amplify Hosting** conectado a GitHub, verificar el funcionamiento público de extremo a extremo y completar todos los entregables del hackathon.
 
 ### Tareas de implementación
-- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`pnpm`** (`pnpm install --frozen-lockfile`, `npx/pnpm exec ampx pipeline-deploy`, `pnpm run build`, artefactos en `dist/`).
+- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`pnpm`** exclusivamente (`corepack enable` leyendo `packageManager` de `package.json`, `pnpm install --frozen-lockfile` respetando `.npmrc` con `node-linker=hoisted`, `pnpm exec ampx pipeline-deploy`, `pnpm run build`, artefactos en `dist/`).
 - [ ] **4.2 Auditoría de seguridad y limpieza Git:**
   - Revisar `git status` y `git diff` para confirmar cero secretos, cero `.env.local`, cero `amplify_outputs.json` con datos indeseados y cero código muerto.
   - Correr `pnpm run test` y `pnpm run build`.

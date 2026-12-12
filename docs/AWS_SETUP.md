@@ -115,6 +115,12 @@ pnpm exec ampx sandbox --profile docops-dev
 
 Deja esa terminal con `ampx sandbox` abierta mientras trabajas o vuélvela a iniciar cuando modifiques archivos de `amplify/`.
 
+> **Nota de compatibilidad `pnpm` + Amplify Gen 2 / CDK:** Desde el Bloque 1 el repositorio incluye `.npmrc` con `node-linker=hoisted` (versionado en Git) y permite `esbuild` en `pnpm.onlyBuiltDependencies` (`pnpm v10+`) para evitar errores de módulos faltantes en CDK o al empaquetar Lambdas en Windows. Si alguna vez modificas `.npmrc` o ves un error de resolución en CDK, regenera `node_modules` en limpio en PowerShell:
+> ```powershell
+> Remove-Item -Recurse -Force node_modules
+> pnpm install
+> ```
+
 ---
 
 ## Durante el Bloque 2 — Variables Locales, Usuarios Demo y Logs CloudWatch
@@ -168,7 +174,7 @@ Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `
 
 ## Durante el Bloque 4 — Despliegue Productivo en AWS Amplify Hosting
 
-1. **Sube tu código a GitHub:** confirma antes con `git status` que `.env.local` y `amplify_outputs.json` **no** estén incluidos.
+1. **Sube tu código a GitHub:** confirma antes con `git status` que `.env.local` y `amplify_outputs.json` **no** estén incluidos, y que `.npmrc` (`node-linker=hoisted`) junto con `pnpm-lock.yaml` **sí** estén versionados para que Amplify Hosting reproduzca la instalación con `corepack enable`, `pnpm install --frozen-lockfile` y `pnpm exec ampx pipeline-deploy` (sin `npm`/`npx`).
 2. **Conecta el repo en AWS Amplify Hosting (`us-east-1`):**
    - Consola AWS → **AWS Amplify** (asegúrate de estar en región **N. Virginia `us-east-1`**) → **Create new app** → **GitHub** → selecciona tu repositorio y rama principal (`main`).
 3. **Configura el IAM Service Role para Amplify Gen 2:**

@@ -32,6 +32,8 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
 - **USAR `pnpm` EN ABSOLUTAMENTE TODO**: `pnpm install`, `pnpm add`, `pnpm remove`, `pnpm run`, `pnpm exec`, `pnpm dlx`.
 - **PROHIBIDO usar `npm`, `npx` o `yarn`** en scripts, documentación, `package.json`, `amplify.yml` o comandos de terminal.
 - El archivo de lock oficial del proyecto es `pnpm-lock.yaml`. No generar `package-lock.json` ni `yarn.lock`.
+- `.npmrc` en la raíz del proyecto con `node-linker=hoisted` **obligatorio y versionado en Git** (no agregarlo a `.gitignore`), para evitar fallos de resolución de módulos transitivos en `aws-cdk-lib`, `ampx sandbox` y empaquetado `esbuild` de Lambdas en Windows y en AWS Amplify Hosting.
+- En `pnpm v10+`, declarar `"packageManager": "pnpm@10.17.1"` y `"pnpm": { "onlyBuiltDependencies": ["esbuild"] }` (u otros scripts nativos estrictamente necesarios) en `package.json`; en `amplify.yml`, activar `pnpm` con `corepack enable` sin invocar `npm`.
 
 ### Entorno local: Windows + PowerShell 5.1
 - Todas las instrucciones y comandos de terminal deben funcionar en **Windows PowerShell 5.1**.
@@ -61,7 +63,8 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
   - Ambos IDs deben leerse siempre desde variables de entorno con fallback al ID por defecto indicado arriba, para permitir cambio de modelo sin recompilar código.
 - Servicios AWS integrados (11 en total): **AWS Amplify Hosting / Gen 2**, **Amazon Cognito**, **Amazon S3**, **Amazon EventBridge**, **AWS Lambda**, **Amazon Textract**, **Amazon Bedrock**, **AWS AppSync**, **Amazon DynamoDB**, **Amazon SNS** y **Amazon CloudWatch**.
 
-### Frontend: React + Vite + TypeScript + Tailwind CSS
+### Frontend: React + Vite + TypeScript + Tailwind CSS v4
+- **Estilos:** **Tailwind CSS v4** integrado mediante el plugin oficial `@tailwindcss/vite` en `vite.config.ts` (`@import "tailwindcss";` y tokens Dark Cloud/FinOps en bloque `@theme` dentro de `src/index.css`). **No usar** `tailwind.config.js` ni `postcss.config.js`.
 - Librerías UI permitidas/estándar: `aws-amplify`, `@aws-amplify/ui-react` (opcional o hooks propios con `aws-amplify/auth`), `lucide-react`, `recharts`.
 - **Idioma de la interfaz:** **100% en español** (etiquetas, mensajes de error, tooltips, fechas, estados de pipeline y prompts de sistema hacia el Copiloto). El pipeline OCR + Bedrock debe aceptar documentos tanto en español como en inglés.
 - **Estética obligatoria:** **Dark Mode Cloud/FinOps ejecutivo** (consola moderna de ingeniería financiera):
@@ -90,7 +93,7 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
   - En producción, se configuran directamente en **Environment Variables** de la consola de **AWS Amplify Hosting**.
   - Los botones de "Acceso Rápido Demo" en `LoginView` **solo deben renderizarse** cuando las variables `VITE_DEMO_*` correspondientes estén definidas y no vacías.
   - `.env.example` debe contener **solo placeholders vacíos o descriptivos**, nunca valores reales.
-- `.gitignore` debe excluir explícitamente: `node_modules/`, `dist/`, `.amplify/`, `amplify_outputs.json` (excepto si el usuario decide explícitamente versionar uno saneado en producción, por defecto ignorado), `.env`, `.env.local`, `.env.*.local`, `*.pem`, `*.key`.
+- `.gitignore` debe excluir explícitamente: `node_modules/`, `dist/`, `.amplify/`, `amplify_outputs.json` (excepto si el usuario decide explícitamente versionar uno saneado en producción, por defecto ignorado), `.env`, `.env.local`, `.env.*.local`, `*.pem`, `*.key`. (`.npmrc` NO debe ignorarse; debe permanecer versionado en Git para conservar `node-linker=hoisted` en local y CI/CD.)
 
 ---
 
@@ -137,6 +140,8 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
    - La mutación `decideDocumentApproval` en `amplify/data/resource.ts` debe protegerse exclusivamente con `allow.group('FINANCE_APPROVER')`. Nunca validar RBAC solo en el frontend.
 6. **Deduplicación antes de gastar recursos:**
    - `process-document` calcula SHA-256 del archivo en S3 y consulta el GSI `byFileHash` **antes** de invocar Textract o Bedrock. Si existe coincidencia previa, marca `FLAGGED_DUPLICATE`, registra ahorro en `TelemetryMetric` y dispara alerta SNS sin consumir OCR ni LLM.
+7. **Compatibilidad `pnpm` (v10) + Amplify Gen 2 / CDK:**
+   - Mantener `.npmrc` con `node-linker=hoisted` versionado en Git (evita errores de módulos faltantes en `aws-cdk-lib` / `esbuild` y problemas de symlinks en Windows), declarar `pnpm.onlyBuiltDependencies` en `package.json` (p. ej. `["esbuild"]`) para que `pnpm v10` no bloquee scripts de compilación requeridos por Vite/CDK, y usar `"packageManager"` + `corepack enable` en `amplify.yml` para reproducir exactamente la misma versión de `pnpm` en Amplify Hosting sin usar `npm` ni `npx`.
 
 ---
 
