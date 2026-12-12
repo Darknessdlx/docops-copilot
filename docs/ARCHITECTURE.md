@@ -119,7 +119,7 @@ En Amplify Gen 2, usar `triggers: { onUpload }` en `defineStorage` al mismo tiem
 | `data` | AppSync GraphQL API, Tablas DynamoDB y GSIs, Lambdas `process-document`, `copilot-chat`, `approval-action` (`resourceGroupName: 'data'`) | `auth`, `storage`, `docops-alerts` |
 | `docops-events` | `aws_events.Rule` escuchando `aws.s3` / `Object Created` del bucket `storage` con prefijo `documents/` → Target `process-document` | `storage`, `data` |
 
-> **Nota de empaquetado `pnpm` + CDK / Amplify Gen 2:** El repositorio incluye `.npmrc` con `node-linker=hoisted` (versionado en Git) y `pnpm.onlyBuiltDependencies` para `esbuild` en `package.json` (`pnpm v10+`). Esto garantiza compatibilidad determinística de `aws-cdk-lib`, `ampx sandbox` y el bundler de Lambdas en Windows y en AWS Amplify Hosting (`corepack enable` + `packageManager`).
+> **Nota de empaquetado `npm` + Amplify Gen 2 / React 19:** El repositorio utiliza `npm` nativo (requerido por `@aws-amplify/cli-core` en Windows) con `package-lock.json` versionado en Git y `overrides` acotado en `package.json` para `@aws-amplify/codegen-ui-react` (`react: "$react"`, `react-dom: "$react-dom"`). Esto garantiza compatibilidad determinística de `aws-cdk-lib`, `npx ampx sandbox` y el bundler de Lambdas en Windows nativo y en AWS Amplify Hosting (`npm ci` + `npx ampx pipeline-deploy`).
 
 ---
 

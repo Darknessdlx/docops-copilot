@@ -1,0 +1,27 @@
+# Dependencias y artefactos generados
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Amplify Gen 2 local / outputs generados
+.amplify/
+amplify_outputs.json
+amplify_outputs.*.json
+
+# Variables de entorno locales y secretos (NUNCA versionar)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Logs, lockfiles alternos y archivos del sistema
+*.log
+npm-debug.log*
+pnpm-lock.yaml
+yarn.lock
+.DS_Store
+Thumbs.db
+
+# IMPORTANTE: package-lock.json DEBE permanecer versionado en Git.

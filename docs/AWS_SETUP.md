@@ -104,7 +104,7 @@ Cuando el agente termine el Bloque 1 y te indique que el código base está list
 1. Abre una terminal en `c:\dev\aws-hackaton` (PowerShell) y opcionalmente carga tu `ALERT_EMAIL` para suscribir tu correo al topic SNS de alertas:
 ```powershell
 $env:ALERT_EMAIL = "tu-correo@ejemplo.com"
-pnpm exec ampx sandbox --profile docops-dev
+npx ampx sandbox --profile docops-dev
 ```
 2. **Qué esperar la primera vez:**
    - Si tu cuenta nunca ha usado CDK en `us-east-1`, Amplify te guiará para hacer el **CDK Bootstrap** inicial (~2–3 minutos).
@@ -115,10 +115,10 @@ pnpm exec ampx sandbox --profile docops-dev
 
 Deja esa terminal con `ampx sandbox` abierta mientras trabajas o vuélvela a iniciar cuando modifiques archivos de `amplify/`.
 
-> **Nota de compatibilidad `pnpm` + Amplify Gen 2 / CDK:** Desde el Bloque 1 el repositorio incluye `.npmrc` con `node-linker=hoisted` (versionado en Git) y permite `esbuild` en `pnpm.onlyBuiltDependencies` (`pnpm v10+`) para evitar errores de módulos faltantes en CDK o al empaquetar Lambdas en Windows. Si alguna vez modificas `.npmrc` o ves un error de resolución en CDK, regenera `node_modules` en limpio en PowerShell:
+> **Nota de compatibilidad `npm` + Amplify Gen 2 en Windows:** El repositorio usa `npm` y `package-lock.json` versionado en Git, porque AWS Amplify CLI (`@aws-amplify/cli-core`) no soporta `pnpm` en Windows nativo (`UnsupportedPackageManagerError: Amplify does not support PNPM on Windows`). Además, `package.json` incluye `overrides` acotado para `@aws-amplify/codegen-ui-react` con React 19. Si alguna vez ves un error de resolución de dependencias o cambias de rama, regenera `node_modules` en limpio en PowerShell:
 > ```powershell
 > Remove-Item -Recurse -Force node_modules
-> pnpm install
+> npm ci
 > ```
 
 ---
@@ -140,7 +140,7 @@ Deja esa terminal con `ampx sandbox` abierta mientras trabajas o vuélvela a ini
    ```powershell
    $env:AWS_PROFILE = "docops-dev"
    $env:AWS_REGION = "us-east-1"
-   pnpm run seed:demo-users
+   npm run seed:demo-users
    ```
 
 3. **Inspeccionar logs reales en CloudWatch (si necesitas depurar una Lambda):**
@@ -162,11 +162,11 @@ Usa **2 terminales** en PowerShell dentro de `c:\dev\aws-hackaton`:
 - **Terminal 1 (Backend vivo en AWS):**
   ```powershell
   $env:ALERT_EMAIL = "tu-correo@ejemplo.com"
-  pnpm exec ampx sandbox --profile docops-dev
+  npx ampx sandbox --profile docops-dev
   ```
 - **Terminal 2 (Frontend Vite con HMR):**
   ```powershell
-  pnpm run dev
+  npm run dev
   ```
 Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `FINANCE_APPROVER`) junto con el botón **Cargar Escenario Demo Real**.
 
@@ -174,7 +174,7 @@ Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `
 
 ## Durante el Bloque 4 — Despliegue Productivo en AWS Amplify Hosting
 
-1. **Sube tu código a GitHub:** confirma antes con `git status` que `.env.local` y `amplify_outputs.json` **no** estén incluidos, y que `.npmrc` (`node-linker=hoisted`) junto con `pnpm-lock.yaml` **sí** estén versionados para que Amplify Hosting reproduzca la instalación con `corepack enable`, `pnpm install --frozen-lockfile` y `pnpm exec ampx pipeline-deploy` (sin `npm`/`npx`).
+1. **Sube tu código a GitHub:** confirma antes con `git status` que `.env.local`, `amplify_outputs.json` y `pnpm-lock.yaml` **no** estén incluidos, y que `package-lock.json` **sí** esté versionado para que Amplify Hosting reproduzca la instalación con `npm ci` y `npx ampx pipeline-deploy`.
 2. **Conecta el repo en AWS Amplify Hosting (`us-east-1`):**
    - Consola AWS → **AWS Amplify** (asegúrate de estar en región **N. Virginia `us-east-1`**) → **Create new app** → **GitHub** → selecciona tu repositorio y rama principal (`main`).
 3. **Configura el IAM Service Role para Amplify Gen 2:**
@@ -189,7 +189,7 @@ Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `
      - *(Opcional si cambias de modelo)* `BEDROCK_FAST_MODEL_ID` y `BEDROCK_REASONING_MODEL_ID`
 5. **Dispara el build productivo (Redeploy)** y espera a que `backend` + `frontend` queden en verde.
 6. **Siembra los usuarios demo en el User Pool de producción:**
-   - Descarga temporalmente el `amplify_outputs.json` del branch de producción desde la consola de Amplify (pestaña **Deployed backend resources** → **Download amplify_outputs.json**) a un archivo temporal o reemplaza el local por un momento, ejecuta `pnpm run seed:demo-users` con `AWS_PROFILE=docops-dev`, y recuerda **no hacer commit** de `amplify_outputs.json`.
+   - Descarga temporalmente el `amplify_outputs.json` del branch de producción desde la consola de Amplify (pestaña **Deployed backend resources** → **Download amplify_outputs.json**) a un archivo temporal o reemplaza el local por un momento, ejecuta `npm run seed:demo-users` con `AWS_PROFILE=docops-dev`, y recuerda **no hacer commit** de `amplify_outputs.json`.
    - Confirma el correo de suscripción SNS del topic de producción.
 
 ---
@@ -200,7 +200,7 @@ Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `
 
 1. Eliminar el sandbox de desarrollo (en `c:\dev\aws-hackaton`):
    ```powershell
-   pnpm exec ampx sandbox delete --profile docops-dev
+   npx ampx sandbox delete --profile docops-dev
    ```
 2. Eliminar la app productiva desde la Consola de **AWS Amplify** (`Actions` → `Delete app`) para destruir sus stacks de CloudFormation, buckets S3 y User Pool de producción.
 3. En **IAM** → `docops-dev` → desactivar y eliminar las Access Keys temporales usadas durante el hackathon.

@@ -19,7 +19,7 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
 3. Trabajar únicamente en el **bloque asignado** en la conversación actual, sin adelantarse a destruir o reescribir configuraciones ya validadas en bloques previos.
 
 ### Al cerrar cualquier bloque
-1. Ejecutar verificaciones técnicas obligatorias (`pnpm run build` y `pnpm run test` cuando existan).
+1. Ejecutar verificaciones técnicas obligatorias (`npm run build` y `npm run test` cuando existan).
 2. Verificar que **no haya secretos ni archivos sensibles** por commitear (`git status`, `git diff`).
 3. Actualizar los checkboxes completados en `docs/PLAN.md`.
 4. Registrar archivos creados/modificados, resultados reales de verificación, notas y próximos pasos en `docs/PROGRESS.md`.
@@ -28,12 +28,11 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
 
 ## 2. Entorno, Sistema Operativo y Gestor de Paquetes
 
-### Gestor de paquetes único: `pnpm`
-- **USAR `pnpm` EN ABSOLUTAMENTE TODO**: `pnpm install`, `pnpm add`, `pnpm remove`, `pnpm run`, `pnpm exec`, `pnpm dlx`.
-- **PROHIBIDO usar `npm`, `npx` o `yarn`** en scripts, documentación, `package.json`, `amplify.yml` o comandos de terminal.
-- El archivo de lock oficial del proyecto es `pnpm-lock.yaml`. No generar `package-lock.json` ni `yarn.lock`.
-- `.npmrc` en la raíz del proyecto con `node-linker=hoisted` **obligatorio y versionado en Git** (no agregarlo a `.gitignore`), para evitar fallos de resolución de módulos transitivos en `aws-cdk-lib`, `ampx sandbox` y empaquetado `esbuild` de Lambdas en Windows y en AWS Amplify Hosting.
-- En `pnpm v10+`, declarar `"packageManager": "pnpm@10.17.1"` y `"pnpm": { "onlyBuiltDependencies": ["esbuild"] }` (u otros scripts nativos estrictamente necesarios) en `package.json`; en `amplify.yml`, activar `pnpm` con `corepack enable` sin invocar `npm`.
+### Gestor de paquetes único: `npm`
+- **USAR `npm` / `npx` EN ABSOLUTAMENTE TODO**: `npm install`, `npm ci`, `npm run`, `npx`.
+- **PROHIBIDO usar `pnpm` o `yarn`** en scripts, documentación, `package.json`, `amplify.yml` o comandos de terminal (`@aws-amplify/cli-core` bloquea `pnpm` en Windows nativo con `UnsupportedPackageManagerError: Amplify does not support PNPM on Windows`).
+- El archivo de lock oficial del proyecto es `package-lock.json` (versionado en Git). No generar `pnpm-lock.yaml`, `yarn.lock` ni `.npmrc`.
+- En `package.json`, mantener `"engines": { "node": ">=22.12.0", "npm": ">=10.0.0" }` y el bloque `"overrides"` acotado a `@aws-amplify/codegen-ui-react` (`"react": "$react"`, `"react-dom": "$react-dom"`) para compatibilidad con React 19; en `amplify.yml`, instalar dependencias con `npm ci` y desplegar con `npx ampx pipeline-deploy`.
 
 ### Entorno local: Windows + PowerShell 5.1
 - Todas las instrucciones y comandos de terminal deben funcionar en **Windows PowerShell 5.1**.
@@ -93,7 +92,7 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
   - En producción, se configuran directamente en **Environment Variables** de la consola de **AWS Amplify Hosting**.
   - Los botones de "Acceso Rápido Demo" en `LoginView` **solo deben renderizarse** cuando las variables `VITE_DEMO_*` correspondientes estén definidas y no vacías.
   - `.env.example` debe contener **solo placeholders vacíos o descriptivos**, nunca valores reales.
-- `.gitignore` debe excluir explícitamente: `node_modules/`, `dist/`, `.amplify/`, `amplify_outputs.json` (excepto si el usuario decide explícitamente versionar uno saneado en producción, por defecto ignorado), `.env`, `.env.local`, `.env.*.local`, `*.pem`, `*.key`. (`.npmrc` NO debe ignorarse; debe permanecer versionado en Git para conservar `node-linker=hoisted` en local y CI/CD.)
+- `.gitignore` debe excluir explícitamente: `node_modules/`, `dist/`, `.amplify/`, `amplify_outputs.json` (excepto si el usuario decide explícitamente versionar uno saneado en producción, por defecto ignorado), `pnpm-lock.yaml`, `yarn.lock`, `.env`, `.env.local`, `.env.*.local`, `*.pem`, `*.key`. (`package-lock.json` NO debe ignorarse; debe permanecer versionado en Git para reproducir compilaciones determinísticas en local y CI/CD con `npm ci`.)
 
 ---
 
@@ -110,13 +109,13 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
 
 ## 6. Regla Estricta: Nunca Lanzar `ampx sandbox` desde el Agente
 
-- **PROHIBIDO que el agente ejecute `pnpm exec ampx sandbox`** (ni en primer plano, ni con `IsDaemon: true`, ni en segundo plano).
-- **PROHIBIDO ejecutar `pnpm exec ampx sandbox delete`** o comandos destructivos sobre stacks de CloudFormation, buckets S3 o User Pools sin orden explícita del usuario.
-- El usuario correrá `pnpm exec ampx sandbox --profile docops-dev` manualmente en su propia terminal.
+- **PROHIBIDO que el agente ejecute `npx ampx sandbox`** (ni en primer plano, ni con `IsDaemon: true`, ni en segundo plano).
+- **PROHIBIDO ejecutar `npx ampx sandbox delete`** o comandos destructivos sobre stacks de CloudFormation, buckets S3 o User Pools sin orden explícita del usuario.
+- El usuario correrá `npx ampx sandbox --profile docops-dev` manualmente en su propia terminal.
 - **Protocolo cuando un cambio requiera desplegar o actualizar el sandbox:**
-  1. Verificar que el código TypeScript compile limpio localmente (`pnpm run build` / verificación de tipos).
+  1. Verificar que el código TypeScript compile limpio localmente (`npm run build` / verificación de tipos).
   2. Detenerse e indicar claramente al usuario:
-     - El comando exacto a correr en su terminal: `pnpm exec ampx sandbox --profile docops-dev`
+     - El comando exacto a correr en su terminal: `npx ampx sandbox --profile docops-dev`
      - Qué salida o archivos esperar (por ejemplo, actualización de `amplify_outputs.json` sin errores).
      - Qué pruebas o pasos ejecutar a continuación una vez que el sandbox esté activo.
 
@@ -140,8 +139,8 @@ Este archivo es la **fuente de verdad normativa** para cualquier agente o sesió
    - La mutación `decideDocumentApproval` en `amplify/data/resource.ts` debe protegerse exclusivamente con `allow.group('FINANCE_APPROVER')`. Nunca validar RBAC solo en el frontend.
 6. **Deduplicación antes de gastar recursos:**
    - `process-document` calcula SHA-256 del archivo en S3 y consulta el GSI `byFileHash` **antes** de invocar Textract o Bedrock. Si existe coincidencia previa, marca `FLAGGED_DUPLICATE`, registra ahorro en `TelemetryMetric` y dispara alerta SNS sin consumir OCR ni LLM.
-7. **Compatibilidad `pnpm` (v10) + Amplify Gen 2 / CDK:**
-   - Mantener `.npmrc` con `node-linker=hoisted` versionado en Git (evita errores de módulos faltantes en `aws-cdk-lib` / `esbuild` y problemas de symlinks en Windows), declarar `pnpm.onlyBuiltDependencies` en `package.json` (p. ej. `["esbuild"]`) para que `pnpm v10` no bloquee scripts de compilación requeridos por Vite/CDK, y usar `"packageManager"` + `corepack enable` en `amplify.yml` para reproducir exactamente la misma versión de `pnpm` en Amplify Hosting sin usar `npm` ni `npx`.
+7. **Compatibilidad `npm` + Amplify Gen 2 / React 19:**
+   - Mantener `package-lock.json` versionado en Git (sin `.npmrc` ni `pnpm-lock.yaml`), declarar `overrides` acotado en `package.json` para `@aws-amplify/codegen-ui-react` (`"react": "$react"`, `"react-dom": "$react-dom"`) y usar `npm ci` junto con `npx ampx pipeline-deploy` en `amplify.yml` para garantizar despliegues determinísticos en Windows nativo y AWS Amplify Hosting.
 
 ---
 

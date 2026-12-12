@@ -1,6 +1,6 @@
 # Plan Maestro de Construcción — DocOps Copilot
 
-Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejecutarse en sesiones independientes respetando estrictamente `AGENTS.md` (uso exclusivo de `pnpm`, TypeScript estricto, cero credenciales hardcodeadas, cero mocks AWS y ejecución manual de `ampx sandbox` por el usuario).
+Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejecutarse en sesiones independientes respetando estrictamente `AGENTS.md` (uso exclusivo de `npm`, TypeScript estricto, cero credenciales hardcodeadas, cero mocks AWS y ejecución manual de `ampx sandbox` por el usuario).
 
 ---
 
@@ -8,7 +8,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 1. Leer `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md` y la sección del bloque activo en este documento.
 2. Ejecutar únicamente las tareas del bloque en curso.
 3. Antes de dar el bloque por terminado:
-   - Correr `pnpm run build` (y `pnpm run test` a partir del Bloque 2).
+   - Correr `npm run build` (y `npm run test` a partir del Bloque 2).
    - Actualizar los checkboxes aquí en `docs/PLAN.md`.
    - Documentar resultados, archivos modificados y próximos pasos en `docs/PROGRESS.md`.
 
@@ -16,16 +16,16 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 
 ## Bloque 1 — Scaffolding + Backend Core en Amplify Gen 2 (3–4 h)
 
-**Objetivo:** Tener el proyecto inicializado con `pnpm`, TypeScript estricto, Tailwind CSS Dark Cloud/FinOps configurado, y toda la infraestructura base de AWS Amplify Gen 2 lista para el primer despliegue en `ampx sandbox`.
+**Objetivo:** Tener el proyecto inicializado con `npm`, TypeScript estricto, Tailwind CSS Dark Cloud/FinOps configurado, y toda la infraestructura base de AWS Amplify Gen 2 lista para el primer despliegue en `ampx sandbox`.
 
 ### Tareas de implementación
-- [ ] **1.1 Prerrequisitos locales verificados:** Confirmar con el usuario que completó la sección *"Antes del Bloque 1"* en `docs/AWS_SETUP.md` (`aws --version`, perfil `docops-dev` en `us-east-1`, acceso verificado a Bedrock `us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`).
-- [ ] **1.2 Inicializar proyecto base con `pnpm`:** Crear `.npmrc` (`node-linker=hoisted`, versionado en Git), `package.json` (con `"packageManager": "pnpm@10.17.1"` y `"pnpm": { "onlyBuiltDependencies": ["esbuild"] }`), `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true`), `vite.config.ts` (con `@vitejs/plugin-react` y `@tailwindcss/vite`) e `index.html`. *(Tailwind CSS v4 sin `tailwind.config.js` ni `postcss.config.js`.)*
-- [ ] **1.3 Instalar dependencias con `pnpm`:**
+- [x] **1.1 Prerrequisitos locales verificados:** Confirmar con el usuario que completó la sección *"Antes del Bloque 1"* en `docs/AWS_SETUP.md` (`aws --version`, perfil `docops-dev` en `us-east-1`, acceso verificado a Bedrock `us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`).
+- [x] **1.2 Inicializar proyecto base con `npm`:** Crear `package.json` (con `"engines": { "node": ">=22.12.0", "npm": ">=10.0.0" }` y `"overrides"` acotado para `@aws-amplify/codegen-ui-react` con React 19), `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json` (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `noFallthroughCasesInSwitch: true`), `vite.config.ts` (con `@vitejs/plugin-react` y `@tailwindcss/vite`) e `index.html`. *(Tailwind CSS v4 sin `tailwind.config.js` ni `postcss.config.js`.)*
+- [x] **1.3 Instalar dependencias con `npm`:** Generar `package-lock.json` mediante `npm install` con:
   - Frontend / Amplify: `react`, `react-dom`, `aws-amplify`, `@aws-amplify/ui-react` *(opcional)*, `lucide-react`, `recharts`
   - Dev / Vite / Tailwind v4 / Tests: `vite`, `@vitejs/plugin-react`, `tailwindcss` (v4), `@tailwindcss/vite`, `@types/react`, `@types/react-dom`, `typescript`, `vitest`, `tsx` (para scripts `.mjs`/`.ts`)
   - Backend Amplify Gen 2 / CDK / SDKs v3: `@aws-amplify/backend`, `@aws-amplify/backend-cli`, `@aws-amplify/backend-function`, `aws-cdk-lib`, `constructs`, `@aws-sdk/client-s3`, `@aws-sdk/client-textract`, `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/client-sns`, `@aws-sdk/client-cognito-identity-provider`
-- [ ] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`). Asegurar que `.npmrc` permanezca versionado en Git (no incluido en `.gitignore`).
+- [x] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `pnpm-lock.yaml`, `yarn.lock`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`). Asegurar que `package-lock.json` permanezca versionado en Git (no incluido en `.gitignore`).
 - [ ] **1.5 Implementar Auth (`amplify/auth/`):**
   - `amplify/auth/resource.ts` (Cognito User Pool por email + grupos `OPERATOR` y `FINANCE_APPROVER` + trigger `postConfirmation`).
   - `amplify/auth/post-confirmation/resource.ts` y `handler.ts` (`resourceGroupName: 'auth'`, asignación automática al grupo `OPERATOR`).
@@ -40,13 +40,13 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Configuración `eventBridgeEnabled: true` en el bucket S3 de Amplify.
   - Políticas IAM exactas (S3 `GetObject`, Textract, Bedrock foundation-model + inference-profile, SNS `Publish`).
   - Stack `docops-events` con regla EventBridge (`aws.s3` / `Object Created` / prefijo `documents/` → `processDocument`).
-- [ ] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con `@import "tailwindcss";` y bloque `@theme` de Tailwind CSS v4 definiendo los tokens Dark Cloud/FinOps para validar `pnpm run build`.
-- [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `pnpm exec ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
+- [x] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con `@import "tailwindcss";` y bloque `@theme` de Tailwind CSS v4 definiendo los tokens Dark Cloud/FinOps para validar `npm run build`.
+- [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `npx ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
 
 ### Criterios de Verificación del Bloque 1
-- `pnpm run build` termina con código `0` y cero errores de TypeScript estricto.
+- `npm run build` termina con código `0` y cero errores de TypeScript estricto.
 - `git status` no muestra `.env.local` ni credenciales.
-- El usuario confirma que `pnpm exec ampx sandbox --profile docops-dev` completó el despliegue en `us-east-1`, creó las tablas DynamoDB, Cognito User Pool, Bucket S3, Topic SNS, Regla EventBridge y generó `amplify_outputs.json`.
+- El usuario confirma que `npx ampx sandbox --profile docops-dev` completó el despliegue en `us-east-1`, creó las tablas DynamoDB, Cognito User Pool, Bucket S3, Topic SNS, Regla EventBridge y generó `amplify_outputs.json`.
 
 ---
 
@@ -83,11 +83,11 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 - [ ] **2.6 Scripts operativos (`scripts/`):**
   - `scripts/generate-demo-docs.mjs`: genera los 3 archivos PNG reales y nítidos en `public/demo-docs/` (`contrato-cloudhosting-latam.png`, `factura-cloudhosting-sobrecobro.png`, `factura-cloudhosting-duplicada.png`).
   - `scripts/seed-demo-users.mjs`: lee `amplify_outputs.json` y variables de entorno (o argumentos CLI, nunca hardcodeadas) para crear/actualizar las 2 cuentas demo en Cognito (`OPERATOR` y `FINANCE_APPROVER`).
-- [ ] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `pnpm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
+- [ ] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `npm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
 
 ### Criterios de Verificación del Bloque 2
-- `pnpm run test` pasa el 100% de las pruebas unitarias puras (0 mocks de AWS).
-- `pnpm run build` pasa sin errores de TypeScript.
+- `npm run test` pasa el 100% de las pruebas unitarias puras (0 mocks de AWS).
+- `npm run build` pasa sin errores de TypeScript.
 - Los 3 archivos PNG de `public/demo-docs/` son legibles y tienen las cifras exactas (`\$1,200` contrato vs. `\$1,550` factura + duplicado exacto en bytes).
 - Verificado en AWS real (`ampx sandbox`): al procesar los 3 archivos en S3, DynamoDB/AppSync refleja `CONTRACT_OVERCHARGE` por `+\$350` y `FLAGGED_DUPLICATE` con `cacheHit = true` y costo `\$0`, y SNS recibe alerta.
 
@@ -132,9 +132,9 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Resumen visual de los 11 servicios AWS integrados.
 
 ### Criterios de Verificación del Bloque 3
-- `pnpm run build` compila con `0` errores TypeScript y bundle Vite limpio.
-- `pnpm run test` sigue en verde.
-- Con `ampx sandbox` + `pnpm run dev`, prueba completa en navegador real:
+- `npm run build` compila con `0` errores TypeScript y bundle Vite limpio.
+- `npm run test` sigue en verde.
+- Con `ampx sandbox` + `npm run dev`, prueba completa en navegador real:
   1. Entrar como `OPERATOR` → ejecutar Kit Demo 1-clic → ver transición en vivo sin recargar hasta `PENDING_APPROVAL` y `FLAGGED_DUPLICATE`.
   2. Verificar sobrecobro `+$350` en la factura de CloudHosting y bloqueo de aprobación para `OPERATOR`.
   3. Cerrar sesión, entrar como `FINANCE_APPROVER` → rechazar la factura con comentario → verificar `AuditEvent` y recepción de alerta SNS.
@@ -148,16 +148,16 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Publicar la aplicación en producción sobre **AWS Amplify Hosting** conectado a GitHub, verificar el funcionamiento público de extremo a extremo y completar todos los entregables del hackathon.
 
 ### Tareas de implementación
-- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`pnpm`** exclusivamente (`corepack enable` leyendo `packageManager` de `package.json`, `pnpm install --frozen-lockfile` respetando `.npmrc` con `node-linker=hoisted`, `pnpm exec ampx pipeline-deploy`, `pnpm run build`, artefactos en `dist/`).
+- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`npm`** exclusivamente (`npm ci` respetando `package-lock.json` y `overrides` de `package.json`, `npx ampx pipeline-deploy`, `npm run build`, artefactos en `dist/`).
 - [ ] **4.2 Auditoría de seguridad y limpieza Git:**
   - Revisar `git status` y `git diff` para confirmar cero secretos, cero `.env.local`, cero `amplify_outputs.json` con datos indeseados y cero código muerto.
-  - Correr `pnpm run test` y `pnpm run build`.
+  - Correr `npm run test` y `npm run build`.
 - [ ] **4.3 Publicación en GitHub + Amplify Hosting (con guía en `docs/AWS_SETUP.md`):**
   - Conectar repositorio en AWS Amplify Hosting (`us-east-1`), configurar variables de entorno (`VITE_DEMO_*`, `BEDROCK_*`, `ALERT_EMAIL`) y ejecutar despliegue productivo.
   - Sembrar cuentas demo sobre el User Pool de producción usando `scripts/seed-demo-users.mjs`.
   - Confirmar suscripción SNS de producción en el correo configurado.
 - [ ] **4.4 Documentación y entregables del hackathon:**
-  - `README.md` completo en español: descripción del problema, propuesta de valor, tabla de los 11 servicios AWS, diagrama Mermaid de arquitectura, instrucciones reproducibles con `pnpm`, capturas de pantalla reales de la app desplegada y guía rápida de prueba para el jurado.
+  - `README.md` completo en español: descripción del problema, propuesta de valor, tabla de los 11 servicios AWS, diagrama Mermaid de arquitectura, instrucciones reproducibles con `npm`, capturas de pantalla reales de la app desplegada y guía rápida de prueba para el jurado.
   - `docs/video-demo-script.md`: guion cronometrado de **3 minutos exactos** alineado con cada porcentaje de la rúbrica.
 - [ ] **4.5 Smoke test final en URL pública de Amplify Hosting:** Repetir flujo completo Operador → Kit Demo → Finanzas → Copiloto → Telemetría en la URL productiva.
 
