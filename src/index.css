@@ -18,6 +18,12 @@
   --color-accent-indigo: #6366f1;
 }
 
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @layer base {
   html {
     color-scheme: dark;
@@ -32,10 +38,6 @@
     margin: 0;
     min-height: 100vh;
     background-color: var(--color-canvas);
-    background-image:
-      radial-gradient(ellipse 80% 42% at 50% -10%, rgba(56, 189, 248, 0.055), transparent 72%),
-      radial-gradient(ellipse 55% 32% at 85% -6%, rgba(99, 102, 241, 0.045), transparent 68%);
-    background-repeat: no-repeat;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -52,7 +54,7 @@
   textarea:focus-visible,
   summary:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid rgb(56 189 248 / 0.75);
+    outline: 2px solid rgb(56 189 248 / 0.8);
     outline-offset: 2px;
   }
 
@@ -93,6 +95,15 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer components {
@@ -108,28 +119,87 @@
     border-radius: 0.75rem;
   }
 
+  .finops-strip {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  .finops-press {
+    transition:
+      transform 150ms var(--ease-out),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .finops-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .finops-row-hover {
+    transition: background-color 140ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .finops-row-hover:hover {
+      background-color: rgb(22 31 51 / 0.72);
+    }
+  }
+
+  .drawer-backdrop {
+    transition: opacity 220ms var(--ease-out);
+  }
+
+  .drawer-sheet {
+    transition: transform 260ms var(--ease-drawer);
+  }
+
+  .drawer-sheet[data-state="closing"] {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  .modal-backdrop {
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  .modal-sheet {
+    transition:
+      transform 200ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+    transform: scale(0.96);
+    opacity: 0;
+  }
+
+  .modal-sheet[data-state="open"] {
+    transform: scale(1);
+    opacity: 1;
+  }
+
   .badge-ok {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-status-ok/30 bg-status-ok/10 px-2.5 py-0.5 text-xs font-medium text-status-ok;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-status-ok/30 bg-status-ok/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-300;
   }
 
   .badge-warn {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-status-warn/30 bg-status-warn/10 px-2.5 py-0.5 text-xs font-medium text-status-warn;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-status-warn/30 bg-status-warn/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-300;
   }
 
   .badge-critical {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-status-critical/30 bg-status-critical/10 px-2.5 py-0.5 text-xs font-medium text-rose-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-status-critical/35 bg-status-critical/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-rose-300;
   }
 
   .badge-cyan {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-cyan/30 bg-accent-cyan/10 px-2.5 py-0.5 text-xs font-medium text-accent-cyan;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-accent-cyan/30 bg-accent-cyan/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-sky-300;
   }
 
   .badge-indigo {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-indigo/30 bg-accent-indigo/10 px-2.5 py-0.5 text-xs font-medium text-indigo-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-accent-indigo/35 bg-accent-indigo/15 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-indigo-200;
   }
 
   .badge-neutral {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-2.5 py-0.5 text-xs font-medium text-slate-300;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-elevated px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-300;
   }
 
   .pipeline-dot-active {

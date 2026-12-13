@@ -11,7 +11,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
 | **Bloque activo** | **Bloque 4 en progreso — Lote 4A completado (puntos 4.1 y 4.2); siguiente: Lote 4B (Despliegue GitHub + Amplify Hosting `us-east-1`, siembra prod y smoke test)** |
-| **Estado actual** | Lote 4A completado el 2026-12-13: creado `amplify.yml` oficial Amplify Gen 2 (Node 22 vía `nvm`, `npm ci --cache .npm --prefer-offline`, `npx ampx pipeline-deploy`, `npm run test`, `npm run build`, `dist/`), endurecido `scripts/seed-demo-users.mjs` + `scripts/seedDemoUsersConfig.mjs` (`.d.mts`) para apuntar directo al User Pool de producción (`--user-pool-id` / `COGNITO_USER_POOL_ID`), actualizada guía exacta IAM/env vars en `docs/AWS_SETUP.md`, ejecutada auditoría Git/seguridad (`.npm/` ignorado, sandbox ID redactado, `0` secretos/mocks/código muerto), `18/18` suites Vitest (`196/196`) y `npm run build` en verde; listo para **Lote 4B** |
+| **Estado actual** | Rediseño integral UX/UI completado el 2026-12-13 (previo a **Lote 4B**): shell *Ruled T-Frame* (`WorkspaceShell.tsx`), vista *Audit-First* (`KpiStrip` en tira `1px`, `UploadModal`, `DemoKitBanner`, `DocumentPipelineTable` con señal de sobrecobro, menú oscuro de ordenamiento y filas responsivas `< lg`), Inspector *Split-Screen* (`DocumentDetailDrawer` con visor S3 + pestañas + footer sticky RBAC), Copiloto *Split* (`CopilotPanel` con `copilotMarkdown.ts` + rail de cartera), `LoginView` centrado ultraminimalista con checklist en vivo `passwordPolicy.ts` y accesos RBAC en 1 clic, y micro-armonización de `AwsTelemetryView`; `21/21` suites Vitest (`214/214`), `npm run typecheck` y `npm run build` en verde; listo para **Lote 4B** |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -193,6 +193,19 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
   - Smoke test E2E URL pública: *(pendiente — Lote 4B)*
   - Entregables (`README.md`, diagrama, `docs/video-demo-script.md`, capturas): *(pendiente — Lote 4C tras capturas de Lote 4B)*
 - **Próximo paso exacto (Lote 4B):** hacer `git commit` y `git push` a GitHub, conectar el repositorio en **AWS Amplify Hosting (`us-east-1`)** siguiendo `docs/AWS_SETUP.md`, configurar variables de entorno y Service Role (`AmplifyBackendDeployFullAccess`), sembrar usuarios demo en el User Pool productivo, confirmar suscripción SNS de producción, ejecutar smoke test E2E y tomar capturas reales de la URL pública antes de iniciar el **Lote 4C**.
+
+---
+
+### Rediseño Integral UX/UI (Pre-Lote 4B — `design-taste-frontend`, `ui-ux-pro-max`, `emil-design-eng`)
+- **Estado:** Completado el 2026-12-13 (100% frontend; `amplify/` y contratos AWS intactos).
+- **Archivos creados:** `src/components/layout/DocOpsBrandMark.tsx`, `src/components/layout/WorkspaceShell.tsx`, `src/hooks/useDemoKitRunner.ts`, `src/hooks/useDocumentUploadQueue.ts`, `src/components/documents/UploadModal.tsx`, `src/components/documents/DemoKitBanner.tsx`, `src/lib/pipelineTableHelpers.ts`, `src/lib/copilotMarkdown.ts`, `src/lib/passwordPolicy.ts`, `tests/unit/pipelineTableHelpers.test.ts` (`9` pruebas), `tests/unit/copilotMarkdown.test.ts` (`4` pruebas) y `tests/unit/passwordPolicy.test.ts` (`5` pruebas).
+- **Archivos modificados:** `src/index.css` (curvas `--ease-out` / `--ease-drawer`, `.finops-strip`, `.finops-press`, hover con `@media (hover: hover) and (pointer: fine)`, eliminación de gradientes en `body`), `src/App.tsx`, `src/components/dashboard/KpiStrip.tsx`, `src/components/documents/DocumentPipelineTable.tsx`, `src/components/documents/DocumentDetailDrawer.tsx`, `src/components/copilot/CopilotPanel.tsx`, `src/components/auth/LoginView.tsx` (tarjeta centrada ultraminimalista con switcher segmentado, medidor de fuerza en vivo de 4 segmentos, verificación de coincidencia y filas clicables condicionales `VITE_DEMO_*`), `src/components/observability/AwsTelemetryView.tsx` (micro-armonización de la tira KPI `1px`, conservando 3 gráficas Recharts y los 11 servicios AWS).
+- **Archivos eliminados (reemplazados):** `src/components/layout/FinOpsHeader.tsx`, `src/components/documents/UploadZone.tsx`, `src/components/documents/DemoKitButton.tsx`.
+- **Resultados de verificación:**
+  - `npm run typecheck` (`app`, `backend`, `tests`): salida `0`.
+  - `npm run test`: salida `0` — **`21/21` suites (`214/214` pruebas en verde, `0` fallos, `0` skipped, `0` `vi.mock`)**.
+  - `npm run build`: salida `0` (`dist/` limpio en Vite 8.4.2).
+  - **Validación visual en navegador real (`vite preview` sobre Cognito + AppSync sandbox `us-east-1`):** verificados `Auditoría`, `UploadModal`, `DocumentDetailDrawer` (*Split-Screen* con preview S3 y footer sticky RBAC), `Copiloto IA` (*Split* con rail de cartera) y `Telemetría AWS` a `1440px`, `768px` y `390px` con `0` errores de consola y `0` overflow horizontal. Nota operativa: los valores de `.env.local` que incluyan `#` deben ir entre comillas dobles para que el parser `dotenv` de Vite no trunque la contraseña.
 
 ---
 

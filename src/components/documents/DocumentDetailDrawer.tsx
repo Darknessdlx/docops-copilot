@@ -10,20 +10,16 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Clock,
   Copy,
-  Cpu,
   DatabaseZap,
   ExternalLink,
   FileSearch,
   FileText,
-  Hash,
   History,
   Loader2,
   Lock,
   RefreshCw,
   Scale,
-  ShieldAlert,
   ShieldCheck,
   SkipForward,
   X,
@@ -33,9 +29,9 @@ import { useDocumentDetail } from '../../hooks/useDocumentDetail';
 import { getDataClient } from '../../lib/amplifyClient';
 import {
   buildOverchargeComparison,
+  getActorRoleLabel,
   getApprovalPanelState,
   getAuditActionLabel,
-  getActorRoleLabel,
   getFindingCategoryLabel,
   mapApprovalErrorToSpanish,
   parseExtractedJson,
@@ -77,6 +73,7 @@ export interface DocumentDetailDrawerProps {
 }
 
 type ApprovalDecision = 'APPROVED' | 'REJECTED';
+type InspectorTabKey = 'audit' | 'data' | 'events' | 'preview';
 
 interface GraphQLErrorItem {
   readonly message?: string;
@@ -117,6 +114,7 @@ interface ExtractedTokensView {
 
 const MAX_COMMENT_LENGTH = 1000;
 const COPY_FEEDBACK_DURATION_MS = 1800;
+const DRAWER_EXIT_DURATION_MS = 200;
 
 const VARIANT_BADGE_CLASSES: Readonly<Record<PipelineFinalVariant, string>> = {
   ok: 'badge-ok',
@@ -290,8 +288,8 @@ function extractMutationErrorMessage(
 }
 
 /**
- * Drawer lateral de detalle documental con vista previa S3, cruce Contrato vs Factura,
- * hallazgos de auditoría, bitácora cronológica AuditEvent y aprobación RBAC.
+ * Inspector Split-Screen de detalle documental: vista previa S3 y telemetría a la izquierda,
+ * pestañas Auditoría / Datos OCR / Bitácora a la derecha y footer sticky de Decisión RBAC.
  */
 export function DocumentDetailDrawer({
   document,
@@ -307,6 +305,11 @@ export function DocumentDetailDrawer({
   const wasOpenRef = useRef(false);
   const activeDocumentIdRef = useRef<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const [renderedDoc, setRenderedDoc] = useState<DocOpsDocument | null>(document);
+  const [isVisible, setIsVisible] = useState(document !== null);
+  const [activeTab, setActiveTab] = useState<InspectorTabKey>('audit');
 
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
@@ -315,6 +318,46 @@ export function DocumentDetailDrawer({
   const [submittingDecision, setSubmittingDecision] = useState<ApprovalDecision | null>(null);
   const [imageRenderFailed, setImageRenderFailed] = useState(false);
   const [copiedHash, setCopiedHash] = useState(false);
+
+  useEffect(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    if (document !== null) {
+      setRenderedDoc(document);
+      const frame = window.requestAnimationFrame(() => {
+        setIsVisible(true);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    setIsVisible(false);
+    if (renderedDoc !== null) {
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        setRenderedDoc(null);
+      }, DRAWER_EXIT_DURATION_MS);
+    }
+
+    return undefined;
+  }, [document, renderedDoc]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const targetDoc = document ?? renderedDoc;
 
   const {
     previewUrl,
@@ -326,13 +369,13 @@ export function DocumentDetailDrawer({
     eventsError,
     reloadEvents,
     reloadPreview,
-  } = useDocumentDetail(document);
+  } = useDocumentDetail(targetDoc);
 
-  const documentId = document?.id ?? null;
-  activeDocumentIdRef.current = documentId;
+  const documentId = targetDoc?.id ?? null;
+  activeDocumentIdRef.current = document?.id ?? null;
 
-  // Reinicia estados locales de formulario y copia SHA-256 al cambiar de documento
   useEffect(() => {
+    setActiveTab('audit');
     setComment('');
     setCommentError(null);
     setSubmitError(null);
@@ -347,19 +390,9 @@ export function DocumentDetailDrawer({
     drawerBodyRef.current?.scrollTo({ top: 0 });
   }, [documentId]);
 
-  // Limpia timer de portapapeles al desmontar el componente
+  // Gestión de foco accesible al abrir/cerrar
+  const isOpen = document !== null;
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  // Gestión de foco accesible y bloqueo de scroll mientras el drawer esté abierto
-  useEffect(() => {
-    const isOpen = documentId !== null;
     const dom = window.document;
 
     if (isOpen && !wasOpenRef.current) {
@@ -386,9 +419,8 @@ export function DocumentDetailDrawer({
     }
 
     return undefined;
-  }, [documentId]);
+  }, [isOpen]);
 
-  // Restaura foco si el componente completo se desmonta estando abierto
   useEffect(() => {
     return () => {
       if (wasOpenRef.current) {
@@ -402,9 +434,9 @@ export function DocumentDetailDrawer({
     };
   }, []);
 
-  // Cierre con tecla Escape y bloqueo de scroll de fondo
+  // Cierre con Escape y bloqueo de scroll de fondo mientras esté abierto
   useEffect(() => {
-    if (!documentId) {
+    if (!isOpen) {
       return;
     }
 
@@ -424,14 +456,14 @@ export function DocumentDetailDrawer({
       dom.body.style.overflow = previousOverflow;
       dom.removeEventListener('keydown', handleKeyDown);
     };
-  }, [documentId, onClose]);
+  }, [isOpen, onClose]);
 
   const docFindings = useMemo(() => {
-    if (!document) {
+    if (!targetDoc) {
       return [];
     }
     return findings
-      .filter((item) => item.documentId === document.id)
+      .filter((item) => item.documentId === targetDoc.id)
       .slice()
       .sort((a, b) => {
         const rankDiff = getSeverityRank(a.severity) - getSeverityRank(b.severity);
@@ -440,11 +472,11 @@ export function DocumentDetailDrawer({
         }
         return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
       });
-  }, [document, findings]);
+  }, [targetDoc, findings]);
 
   const parsedExtracted = useMemo(
-    () => (document ? parseExtractedJson(document.extractedJson) : null),
-    [document],
+    () => (targetDoc ? parseExtractedJson(targetDoc.extractedJson) : null),
+    [targetDoc],
   );
 
   const lineItems = useMemo(() => extractLineItemsFromJson(parsedExtracted), [parsedExtracted]);
@@ -454,35 +486,35 @@ export function DocumentDetailDrawer({
   );
 
   const overchargeComparison = useMemo(() => {
-    if (!document) {
+    if (!targetDoc) {
       return null;
     }
-    return buildOverchargeComparison(document, docFindings, documents);
-  }, [document, docFindings, documents]);
+    return buildOverchargeComparison(targetDoc, docFindings, documents);
+  }, [targetDoc, docFindings, documents]);
 
-  if (document === null) {
+  if (targetDoc === null) {
     return null;
   }
 
-  const stepper = buildPipelineStepper(document.status, document.summary);
-  const riskVariant = getRiskBadgeVariant(document.riskLevel);
-  const approvalPanelState = getApprovalPanelState(role, document.status);
+  const stepper = buildPipelineStepper(targetDoc.status, targetDoc.summary);
+  const riskVariant = getRiskBadgeVariant(targetDoc.riskLevel);
+  const approvalPanelState = getApprovalPanelState(role, targetDoc.status);
   const riskScore =
-    typeof document.riskScore === 'number' && Number.isFinite(document.riskScore)
-      ? Math.round(document.riskScore)
+    typeof targetDoc.riskScore === 'number' && Number.isFinite(targetDoc.riskScore)
+      ? Math.round(targetDoc.riskScore)
       : null;
 
-  const duplicateOriginal = document.duplicateOfDocumentId
-    ? documents.find((item) => item.id === document.duplicateOfDocumentId) ?? null
+  const duplicateOriginal = targetDoc.duplicateOfDocumentId
+    ? documents.find((item) => item.id === targetDoc.duplicateOfDocumentId) ?? null
     : null;
 
   const hasRecordedReview = Boolean(
-    document.reviewedByEmail?.trim() ||
-      document.reviewComment?.trim() ||
-      document.reviewedAt?.trim(),
+    targetDoc.reviewedByEmail?.trim() ||
+      targetDoc.reviewComment?.trim() ||
+      targetDoc.reviewedAt?.trim(),
   );
 
-  const normalizedFileHash = document.fileHash?.trim() ?? '';
+  const normalizedFileHash = targetDoc.fileHash?.trim() ?? '';
 
   const handleCopyFileHash = async (): Promise<void> => {
     if (!normalizedFileHash) {
@@ -520,7 +552,7 @@ export function DocumentDetailDrawer({
       return;
     }
 
-    const targetDocumentId = document.id;
+    const targetDocumentId = targetDoc.id;
     const trimmedComment = validation.comment;
 
     setCommentError(null);
@@ -555,7 +587,7 @@ export function DocumentDetailDrawer({
 
       const actionText = decision === 'APPROVED' ? 'aprobado' : 'rechazado';
       setSubmitSuccess(
-        `Documento ${actionText} correctamente en AppSync y notificación enviada mediante Amazon SNS.`,
+        `Documento ${actionText} en AppSync y notificación enviada por Amazon SNS.`,
       );
       setComment('');
       reloadEvents();
@@ -571,46 +603,250 @@ export function DocumentDetailDrawer({
     }
   };
 
+  const renderPreviewPanelContent = (compactHeight: boolean): ReactElement => (
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200">
+          <FileSearch className="h-3.5 w-3.5 text-accent-cyan" aria-hidden="true" />
+          <span>Documento original (Amazon S3)</span>
+        </span>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={reloadPreview}
+            disabled={isPreviewLoading}
+            className="finops-press inline-flex items-center gap-1 rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3 w-3 ${isPreviewLoading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>Recargar</span>
+          </button>
+
+          {previewUrl ? (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="finops-press inline-flex items-center gap-1 rounded-md border border-accent-cyan/40 bg-accent-cyan/10 px-2.5 py-1 text-xs font-medium text-sky-200 hover:bg-accent-cyan/20"
+            >
+              <span>Abrir</span>
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          ) : null}
+        </div>
+      </div>
+
+      <div
+        className={`flex-1 overflow-auto p-4 ${
+          compactHeight ? 'min-h-[260px]' : 'min-h-[300px]'
+        }`}
+      >
+        {isPreviewLoading ? (
+          <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 rounded-lg border border-border-subtle bg-canvas text-xs text-slate-400">
+            <Loader2 className="h-5 w-5 animate-spin text-accent-cyan" aria-hidden="true" />
+            <span>Generando URL firmada desde Amazon S3...</span>
+          </div>
+        ) : previewError ? (
+          <div
+            role="alert"
+            className="flex flex-col items-start gap-3 rounded-lg border border-status-warn/40 bg-status-warn/10 p-4 text-xs text-amber-100"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-warn" aria-hidden="true" />
+              <p className="leading-relaxed">{previewError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={reloadPreview}
+              className="finops-press inline-flex items-center gap-1.5 rounded-md border border-status-warn/45 bg-surface px-3 py-1.5 text-xs font-semibold text-amber-200 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Reintentar vista previa</span>
+            </button>
+          </div>
+        ) : previewUrl ? (
+          previewKind === 'image' && !imageRenderFailed ? (
+            <div className="flex h-full items-center justify-center rounded-lg border border-border-subtle bg-canvas p-2">
+              <img
+                src={previewUrl}
+                alt={`Vista previa de ${targetDoc.title}`}
+                onError={() => setImageRenderFailed(true)}
+                className={`w-full rounded object-contain ${
+                  compactHeight ? 'max-h-72' : 'max-h-[calc(100vh-20rem)]'
+                }`}
+              />
+            </div>
+          ) : previewKind === 'pdf' ? (
+            <div className="h-full min-h-[320px] overflow-hidden rounded-lg border border-border-subtle bg-canvas">
+              <iframe
+                src={previewUrl}
+                title={`Vista previa PDF de ${targetDoc.title}`}
+                className="h-full min-h-[320px] w-full"
+              />
+            </div>
+          ) : (
+            <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 rounded-lg border border-border-subtle bg-canvas p-6 text-center text-xs text-slate-400">
+              <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
+              <p>
+                {imageRenderFailed
+                  ? 'No se pudo renderizar la imagen directamente en el navegador.'
+                  : 'Vista previa incrustada no disponible para este formato.'}
+              </p>
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-accent-cyan hover:underline"
+              >
+                <span>Abrir archivo en pestaña nueva</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          )
+        ) : (
+          <p className="text-xs text-slate-400">Vista previa S3 no disponible.</p>
+        )}
+      </div>
+
+      {/* Pie técnico unificado en grid 1px */}
+      <dl className="grid shrink-0 grid-cols-2 gap-px border-t border-border-subtle bg-border-subtle text-xs">
+        <div className="col-span-2 flex items-center justify-between gap-2 bg-surface px-4 py-2.5">
+          <div>
+            <dt className="text-[11px] font-medium text-slate-400">Huella SHA-256</dt>
+            <dd
+              className="mt-0.5 font-mono-nums text-xs text-slate-200"
+              title={targetDoc.fileHash ?? undefined}
+            >
+              {formatShortHash(targetDoc.fileHash, 16)}
+            </dd>
+          </div>
+
+          {normalizedFileHash ? (
+            <button
+              type="button"
+              onClick={() => {
+                void handleCopyFileHash();
+              }}
+              aria-label={copiedHash ? 'Hash SHA-256 copiado' : 'Copiar SHA-256 completo'}
+              className={`finops-press inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                copiedHash
+                  ? 'border-status-ok/40 bg-status-ok/15 text-emerald-300'
+                  : 'border-border-strong bg-surface-elevated text-slate-300 hover:text-white'
+              }`}
+            >
+              {copiedHash ? (
+                <>
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <span>Copiado</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  <span>Copiar</span>
+                </>
+              )}
+            </button>
+          ) : null}
+        </div>
+
+        <div className="bg-surface px-4 py-2.5">
+          <dt className="text-[11px] font-medium text-slate-400">Motor OCR</dt>
+          <dd
+            className="mt-0.5 truncate font-mono text-xs text-slate-200"
+            title={targetDoc.extractionEngine ?? undefined}
+          >
+            {targetDoc.extractionEngine?.trim() || '—'}
+          </dd>
+        </div>
+
+        <div className="bg-surface px-4 py-2.5">
+          <dt className="text-[11px] font-medium text-slate-400">Modelo IA</dt>
+          <dd
+            className="mt-0.5 truncate font-mono text-xs text-slate-200"
+            title={targetDoc.modelUsed ?? undefined}
+          >
+            {targetDoc.modelUsed?.trim() || '—'}
+          </dd>
+        </div>
+
+        <div className="bg-surface px-4 py-2.5">
+          <dt className="text-[11px] font-medium text-slate-400">Latencia</dt>
+          <dd className="mt-0.5 font-mono-nums text-xs text-slate-200">
+            {formatLatencyMs(targetDoc.processingMs)}
+          </dd>
+        </div>
+
+        <div className="bg-surface px-4 py-2.5">
+          <dt className="text-[11px] font-medium text-slate-400">Costo IA</dt>
+          <dd className="mt-0.5 font-mono-nums text-xs font-semibold text-accent-cyan">
+            {formatAiCostUsd(targetDoc.estimatedAiCostUsd)}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Overlay clicable */}
+      {/* Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-canvas/80 backdrop-blur-sm transition-opacity motion-reduce:transition-none"
+        className={`drawer-backdrop fixed inset-0 bg-canvas/80 ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       />
 
-      {/* Panel lateral derecho */}
+      {/* Inspector Split-Screen */}
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-document-title"
-        className="relative z-10 flex h-full w-full flex-col border-l border-border-strong bg-surface text-slate-100 shadow-2xl sm:max-w-2xl"
+        data-state={isVisible ? 'open' : 'closing'}
+        className={`drawer-sheet relative z-10 flex h-full w-full flex-col border-l border-border-strong bg-surface text-slate-100 shadow-2xl shadow-black/60 sm:max-w-2xl xl:max-w-5xl ${
+          isVisible ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
-        {/* 1. Cabecera sticky delgada (~88–96px) */}
-        <header className="sticky top-0 z-20 shrink-0 border-b border-border-subtle bg-surface/95 px-5 py-3.5 backdrop-blur-md sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span
-                className={
-                  document.documentType === 'CONTRACT'
-                    ? 'badge-indigo py-0.5 text-[11px]'
-                    : 'badge-cyan py-0.5 text-[11px]'
-                }
+        {/* Header compacto */}
+        <header className="shrink-0 border-b border-border-subtle bg-surface px-5 py-3.5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={
+                    targetDoc.documentType === 'CONTRACT' ? 'badge-indigo' : 'badge-cyan'
+                  }
+                >
+                  {getDocumentTypeLabel(targetDoc.documentType)}
+                </span>
+
+                <span className={VARIANT_BADGE_CLASSES[stepper.finalVariant]}>
+                  {getDocumentStatusLabel(targetDoc.status)}
+                </span>
+
+                <span className={VARIANT_BADGE_CLASSES[riskVariant]}>
+                  Riesgo {getRiskLevelLabel(targetDoc.riskLevel)}
+                  {riskScore !== null ? (
+                    <span className="font-mono-nums">· {riskScore}/100</span>
+                  ) : null}
+                </span>
+              </div>
+
+              <h2
+                id="drawer-document-title"
+                className="truncate text-base font-semibold text-slate-50"
+                title={targetDoc.title}
               >
-                {getDocumentTypeLabel(document.documentType)}
-              </span>
+                {targetDoc.title}
+              </h2>
 
-              <span className={`${VARIANT_BADGE_CLASSES[stepper.finalVariant]} py-0.5 text-[11px]`}>
-                {getDocumentStatusLabel(document.status)}
-              </span>
-
-              <span className={`${VARIANT_BADGE_CLASSES[riskVariant]} py-0.5 text-[11px]`}>
-                Riesgo {getRiskLevelLabel(document.riskLevel)}
-                {riskScore !== null ? (
-                  <span className="font-mono tabular-nums">· {riskScore}/100</span>
-                ) : null}
-              </span>
+              <p className="truncate text-xs text-slate-400">
+                {targetDoc.vendorName?.trim() || 'Proveedor por extraer'} ·{' '}
+                <span className="font-mono">{targetDoc.fileName}</span>
+              </p>
             </div>
 
             <button
@@ -618,39 +854,33 @@ export function DocumentDetailDrawer({
               type="button"
               onClick={onClose}
               aria-label="Cerrar panel de detalle"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-slate-300 transition-colors hover:border-accent-cyan/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer"
+              className="finops-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface-elevated text-slate-300 hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-
-          <h2
-            id="drawer-document-title"
-            className="mt-2 truncate text-base font-semibold leading-snug text-slate-50"
-            title={document.title}
-          >
-            {document.title}
-          </h2>
-
-          <p className="mt-0.5 truncate font-mono text-xs text-slate-400" title={document.fileName}>
-            {document.fileName}
-          </p>
         </header>
 
-        {/* Cuerpo con scroll interno oscuro */}
-        <div
-          ref={drawerBodyRef}
-          className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
-        >
-          {/* Stepper de 5 pasos y barra técnica FinOps */}
-          <section
-            aria-label="Estado del pipeline y telemetría del documento"
-            className="finops-card overflow-hidden divide-y divide-border-subtle"
+        {/* Cuerpo Split-Screen */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden xl:flex-row">
+          {/* Izquierda: S3 + Telemetría en xl+ */}
+          <aside
+            aria-label="Documento original y telemetría"
+            className="hidden xl:flex xl:w-[44%] xl:shrink-0 xl:flex-col xl:border-r xl:border-border-subtle xl:bg-canvas/45"
           >
-            <div className="px-4 py-3.5">
+            {renderPreviewPanelContent(false)}
+          </aside>
+
+          {/* Derecha: Stepper + Tabs + Contenido + Footer Sticky RBAC */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+            {/* Stepper compacto */}
+            <div className="shrink-0 border-b border-border-subtle bg-canvas/30 px-5 py-3">
               <div className="grid grid-cols-5">
                 {stepper.steps.map((step, index) => (
-                  <div key={step.key} className="relative flex flex-col items-center gap-1.5 text-center">
+                  <div
+                    key={step.key}
+                    className="relative flex flex-col items-center gap-1 text-center"
+                  >
                     {index > 0 ? (
                       <span
                         aria-hidden="true"
@@ -663,7 +893,7 @@ export function DocumentDetailDrawer({
                         step.state === 'active'
                           ? 'font-semibold text-accent-cyan'
                           : step.state === 'failed'
-                            ? 'font-semibold text-status-critical'
+                            ? 'font-semibold text-rose-300'
                             : step.state === 'skipped'
                               ? 'text-slate-400 line-through'
                               : step.state === 'complete'
@@ -678,716 +908,602 @@ export function DocumentDetailDrawer({
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 divide-y divide-border-subtle bg-canvas/35 text-xs sm:grid-cols-5 sm:divide-x sm:divide-y-0">
-              <div className="px-3 py-2.5 odd:border-r odd:border-border-subtle sm:odd:border-r-0">
-                <dt className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                  <Hash className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  <span>SHA-256</span>
-                </dt>
-                <dd className="mt-1 flex items-center justify-between gap-1.5">
-                  <span
-                    className="truncate font-mono text-[11px] tabular-nums text-slate-200"
-                    title={document.fileHash ?? undefined}
-                  >
-                    {formatShortHash(document.fileHash, 10)}
+            {/* Tabs subrayadas */}
+            <nav
+              aria-label="Secciones de inspección"
+              className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-border-subtle px-5 text-xs font-medium"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab('audit')}
+                className={`-mb-px shrink-0 border-b-2 py-2.5 transition-colors cursor-pointer ${
+                  activeTab === 'audit'
+                    ? 'border-accent-cyan text-slate-50'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Auditoría y cruce
+                {docFindings.length > 0 ? (
+                  <span className="ml-1.5 font-mono-nums text-slate-300">
+                    ({docFindings.length})
                   </span>
-                  {normalizedFileHash ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleCopyFileHash();
-                      }}
-                      aria-label={
-                        copiedHash ? 'Hash SHA-256 copiado' : 'Copiar SHA-256 completo'
-                      }
-                      title={copiedHash ? 'Copiado' : 'Copiar SHA-256'}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer ${
-                        copiedHash
-                          ? 'border-status-ok/40 bg-status-ok/15 text-status-ok'
-                          : 'border-border-strong bg-surface-elevated text-slate-300 hover:border-accent-cyan/50 hover:text-white'
-                      }`}
-                    >
-                      {copiedHash ? (
-                        <>
-                          <Check className="h-2.5 w-2.5" aria-hidden="true" />
-                          <span>Copiado</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-2.5 w-2.5" aria-hidden="true" />
-                          <span className="sr-only sm:not-sr-only">Copiar</span>
-                        </>
-                      )}
-                    </button>
-                  ) : null}
-                </dd>
-              </div>
-
-              <div className="px-3 py-2.5">
-                <dt className="text-[11px] font-medium text-slate-400">Motor OCR</dt>
-                <dd
-                  className="mt-1 truncate font-mono text-[11px] text-slate-200"
-                  title={document.extractionEngine ?? undefined}
-                >
-                  {document.extractionEngine?.trim() || '—'}
-                </dd>
-              </div>
-
-              <div className="px-3 py-2.5 odd:border-r odd:border-border-subtle sm:odd:border-r-0">
-                <dt className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                  <Cpu className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  <span>Modelo IA</span>
-                </dt>
-                <dd
-                  className="mt-1 truncate font-mono text-[11px] text-slate-200"
-                  title={document.modelUsed ?? undefined}
-                >
-                  {document.modelUsed?.trim() || '—'}
-                </dd>
-              </div>
-
-              <div className="px-3 py-2.5">
-                <dt className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                  <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                  <span>Latencia</span>
-                </dt>
-                <dd className="mt-1 font-mono text-[11px] tabular-nums text-slate-200">
-                  {formatLatencyMs(document.processingMs)}
-                </dd>
-              </div>
-
-              <div className="col-span-2 px-3 py-2.5 sm:col-span-1">
-                <dt className="text-[11px] font-medium text-slate-400">Costo IA</dt>
-                <dd className="mt-1 font-mono text-[11px] font-semibold tabular-nums text-accent-cyan">
-                  {formatAiCostUsd(document.estimatedAiCostUsd)}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* Alerta de Duplicado */}
-          {document.status === 'FLAGGED_DUPLICATE' || document.cacheHit === true ? (
-            <section
-              aria-label="Alerta de documento duplicado"
-              className="rounded-xl border border-status-critical/40 bg-status-critical/10 p-4"
-            >
-              <div className="flex items-start gap-3">
-                <DatabaseZap
-                  className="mt-0.5 h-5 w-5 shrink-0 text-status-critical"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-rose-100">
-                      Duplicado interceptado por caché SHA-256
-                    </h3>
-                    <span className="badge-ok font-mono tabular-nums">Costo IA $0.0000 USD</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-rose-100/90">
-                    {document.summary?.trim() ||
-                      'Este archivo coincide byte a byte con un documento previo y fue bloqueado antes de invocar Amazon Textract o Amazon Bedrock.'}
-                  </p>
-                  {document.duplicateOfDocumentId ? (
-                    <div className="pt-1">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDocument(document.duplicateOfDocumentId as string)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-status-critical/40 bg-surface px-3 py-1.5 text-xs font-semibold text-rose-100 transition-colors hover:border-accent-cyan/50 hover:text-accent-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer"
-                      >
-                        <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          Abrir documento original
-                          {duplicateOriginal ? `: ${duplicateOriginal.title}` : ''}
-                        </span>
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {/* Comparativa Contrato Pactado vs Factura Cobrada */}
-          {overchargeComparison !== null ? (
-            <section
-              aria-labelledby="overcharge-comparison-heading"
-              className="finops-card overflow-hidden divide-y divide-border-subtle border-status-critical/40"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-status-critical" aria-hidden="true" />
-                  <h3
-                    id="overcharge-comparison-heading"
-                    className="text-sm font-semibold text-slate-50"
-                  >
-                    Comparativa Contrato Pactado vs. Factura Cobrada
-                  </h3>
-                </div>
-                <span className="badge-critical font-mono tabular-nums">
-                  {overchargeComparison.differenceUsd > 0 ? '+' : ''}
-                  {formatCurrencyUsd(overchargeComparison.differenceUsd, overchargeComparison.currency)}{' '}
-                  ({overchargeComparison.differencePercent > 0 ? '+' : ''}
-                  {overchargeComparison.differencePercent.toFixed(2)}%)
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 divide-y divide-border-subtle sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="bg-status-ok/5 p-4">
-                  <p className="text-xs font-medium text-status-ok">
-                    Tope Pactado en Contrato
-                  </p>
-                  <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-emerald-100">
-                    {formatCurrencyUsd(
-                      overchargeComparison.contractCapUsd,
-                      overchargeComparison.currency,
-                    )}
-                  </p>
-                  <p className="mt-1 truncate text-xs text-slate-300">
-                    {overchargeComparison.contractTitle}
-                  </p>
-                </div>
-
-                <div className="bg-status-critical/5 p-4">
-                  <p className="text-xs font-medium text-status-critical">
-                    Monto Cobrado en Factura
-                  </p>
-                  <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-rose-100">
-                    {formatCurrencyUsd(
-                      overchargeComparison.invoiceTotalUsd,
-                      overchargeComparison.currency,
-                    )}
-                  </p>
-                  <p className="mt-1 truncate text-xs text-slate-300">
-                    {document.invoiceNumber?.trim()
-                      ? `Factura ${document.invoiceNumber}`
-                      : document.fileName}
-                  </p>
-                </div>
-              </div>
-
-              {(() => {
-                const baseline = Math.max(
-                  overchargeComparison.contractCapUsd,
-                  overchargeComparison.invoiceTotalUsd,
-                  1,
-                );
-                const capPct = Math.min(
-                  100,
-                  Math.max(4, Math.round((overchargeComparison.contractCapUsd / baseline) * 100)),
-                );
-                const invoicePct = Math.min(
-                  100,
-                  Math.max(4, Math.round((overchargeComparison.invoiceTotalUsd / baseline) * 100)),
-                );
-
-                return (
-                  <div className="space-y-3 bg-canvas/35 px-4 py-3.5">
-                    <div className="space-y-2">
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs text-slate-300">
-                          <span>Tope mensual autorizado</span>
-                          <span className="font-mono tabular-nums text-status-ok">100%</span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                          <div
-                            className="h-full rounded-full bg-status-ok"
-                            style={{ width: `${capPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs text-slate-300">
-                          <span>Total facturado</span>
-                          <span className="font-mono tabular-nums text-status-critical">
-                            +{overchargeComparison.differencePercent.toFixed(2)}% exceso
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                          <div
-                            className="h-full rounded-full bg-status-critical"
-                            style={{ width: `${invoicePct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDocument(overchargeComparison.contractDocumentId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-accent-cyan/40 bg-accent-cyan/10 px-3 py-1.5 text-xs font-semibold text-sky-100 transition-colors hover:bg-accent-cyan/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer"
-                      >
-                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Abrir contrato relacionado</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
-            </section>
-          ) : null}
-
-          {/* Vista previa S3 */}
-          <section aria-labelledby="s3-preview-heading" className="finops-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-              <div className="flex items-center gap-2">
-                <FileSearch className="h-4 w-4 text-accent-cyan" aria-hidden="true" />
-                <h3 id="s3-preview-heading" className="text-sm font-semibold text-slate-100">
-                  Vista Previa Segura (Amazon S3)
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={reloadPreview}
-                  disabled={isPreviewLoading}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-accent-cyan/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 ${isPreviewLoading ? 'motion-safe:animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>Recargar</span>
-                </button>
-
-                {previewUrl ? (
-                  <a
-                    href={previewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-accent-cyan/40 bg-accent-cyan/10 px-2.5 py-1 text-xs font-medium text-accent-cyan transition-colors hover:bg-accent-cyan/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70"
-                  >
-                    <span>Abrir en pestaña nueva</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
                 ) : null}
-              </div>
-            </div>
-
-            <div className="p-4">
-              {isPreviewLoading ? (
-                <div className="flex h-52 flex-col items-center justify-center gap-2 rounded-lg border border-border-subtle bg-canvas text-xs text-slate-400">
-                  <Loader2
-                    className="h-5 w-5 motion-safe:animate-spin text-accent-cyan"
-                    aria-hidden="true"
-                  />
-                  <span>Generando URL firmada desde Amazon S3...</span>
-                </div>
-              ) : previewError ? (
-                <div
-                  role="alert"
-                  className="flex flex-col items-start gap-3 rounded-lg border border-status-warn/40 bg-status-warn/10 p-4 text-xs text-amber-100"
-                >
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
-                      aria-hidden="true"
-                    />
-                    <p className="leading-relaxed">{previewError}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={reloadPreview}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-status-warn/45 bg-surface px-3 py-1.5 text-xs font-semibold text-status-warn transition-colors hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Reintentar vista previa
-                  </button>
-                </div>
-              ) : previewUrl ? (
-                previewKind === 'image' && !imageRenderFailed ? (
-                  <div className="overflow-hidden rounded-lg border border-border-subtle bg-canvas p-2">
-                    <img
-                      src={previewUrl}
-                      alt={`Vista previa de ${document.title}`}
-                      onError={() => setImageRenderFailed(true)}
-                      className="mx-auto max-h-80 w-full rounded object-contain"
-                    />
-                  </div>
-                ) : previewKind === 'pdf' ? (
-                  <div className="overflow-hidden rounded-lg border border-border-subtle bg-canvas">
-                    <iframe
-                      src={previewUrl}
-                      title={`Vista previa PDF de ${document.title}`}
-                      className="h-80 w-full"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-border-subtle bg-canvas p-6 text-center text-xs text-slate-400">
-                    <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
-                    <p>
-                      {imageRenderFailed
-                        ? 'No se pudo renderizar la imagen directamente en el navegador.'
-                        : 'Vista previa incrustada no disponible para este formato.'}
-                    </p>
-                    <a
-                      href={previewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-accent-cyan hover:underline"
-                    >
-                      <span>Abrir archivo en pestaña nueva</span>
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  </div>
-                )
-              ) : (
-                <p className="text-xs text-slate-400">Vista previa S3 no disponible.</p>
-              )}
-            </div>
-          </section>
-
-          {/* Datos extraídos y resumen */}
-          <section aria-labelledby="extracted-data-heading" className="finops-card overflow-hidden">
-            <div className="border-b border-border-subtle px-4 py-3">
-              <h3 id="extracted-data-heading" className="text-sm font-semibold text-slate-100">
-                Datos Extraídos y Resumen Ejecutivo
-              </h3>
-            </div>
-
-            <dl className="grid grid-cols-1 border-b border-border-subtle text-xs sm:grid-cols-2">
-              <div className="border-b border-border-subtle p-3.5 sm:border-r">
-                <dt className="text-xs font-medium text-slate-400">Proveedor</dt>
-                <dd className="mt-1 font-medium text-slate-100">
-                  {document.vendorName?.trim() || '—'}
-                </dd>
-                {document.vendorNormalized?.trim() ? (
-                  <dd className="mt-0.5 font-mono text-[11px] text-slate-400">
-                    Canónico: {document.vendorNormalized}
-                  </dd>
-                ) : null}
-              </div>
-
-              <div className="border-b border-border-subtle p-3.5">
-                <dt className="text-xs font-medium text-slate-400">Monto total e impuestos</dt>
-                <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-50">
-                  {formatCurrencyUsd(document.totalAmount, document.currency)}
-                </dd>
-                <dd className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-400">
-                  Impuestos: {formatCurrencyUsd(document.taxAmount, document.currency)}
-                </dd>
-              </div>
-
-              <div className="border-b border-border-subtle p-3.5 sm:border-r">
-                <dt className="text-xs font-medium text-slate-400">Número de factura / Folio</dt>
-                <dd className="mt-1 font-mono tabular-nums text-slate-100">
-                  {document.invoiceNumber?.trim() || '—'}
-                </dd>
-              </div>
-
-              <div className="border-b border-border-subtle p-3.5">
-                <dt className="text-xs font-medium text-slate-400">Fechas (Emisión / Vencimiento)</dt>
-                <dd className="mt-1 font-mono tabular-nums text-slate-100">
-                  {formatDateEs(document.issueDate)} · {formatDateEs(document.dueDate)}
-                </dd>
-              </div>
-
-              <div className="border-b border-border-subtle p-3.5 sm:border-b-0 sm:border-r">
-                <dt className="text-xs font-medium text-slate-400">Tope mensual contractual</dt>
-                <dd className="mt-1 font-mono font-semibold tabular-nums text-status-ok">
-                  {formatCurrencyUsd(document.contractMonthlyCap, document.currency)}
-                </dd>
-              </div>
-
-              <div className="p-3.5">
-                <dt className="text-xs font-medium text-slate-400">Fecha de renovación</dt>
-                <dd className="mt-1 font-mono tabular-nums text-slate-100">
-                  {formatDateEs(document.renewalDate)}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="px-4 py-3.5">
-              <p className="text-xs font-semibold text-slate-300">Resumen de Auditoría IA</p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
-                {document.summary?.trim() ||
-                  'El pipeline está procesando este documento; el resumen ejecutivo aparecerá automáticamente al concluir Bedrock.'}
-              </p>
-              {extractedTokens ? (
-                <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-400">
-                  Tokens consumidos: {formatTokenCount(extractedTokens.inputTokens)} entrada ·{' '}
-                  {formatTokenCount(extractedTokens.outputTokens)} salida
-                </p>
-              ) : null}
-            </div>
-
-            {lineItems.length > 0 || document.rawTextPreview?.trim() ? (
-              <details className="border-t border-border-subtle bg-canvas/30 px-4 py-3 text-xs">
-                <summary className="cursor-pointer font-medium text-slate-300 transition-colors hover:text-accent-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70">
-                  Ver partidas OCR y texto extraído ({lineItems.length} partidas)
-                </summary>
-                <div className="mt-3 space-y-3">
-                  {lineItems.length > 0 ? (
-                    <ul className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-canvas/60">
-                      {lineItems.map((item, idx) => (
-                        <li
-                          key={`${item.description}-${idx}`}
-                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                        >
-                          <span className="text-slate-200">
-                            {item.description}
-                            {item.quantity ? (
-                              <span className="ml-2 font-mono text-[11px] text-slate-400">
-                                (Cant: {item.quantity})
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="font-mono tabular-nums text-slate-100">
-                            {formatCurrencyUsd(item.price ?? item.unitPrice, document.currency)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  {document.rawTextPreview?.trim() ? (
-                    <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-border-subtle bg-canvas p-3 font-mono text-[11px] leading-relaxed text-slate-300">
-                      {document.rawTextPreview}
-                    </pre>
-                  ) : null}
-                </div>
-              </details>
-            ) : null}
-          </section>
-
-          {/* Hallazgos de Auditoría */}
-          <section aria-labelledby="findings-heading" className="finops-card overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-status-warn" aria-hidden="true" />
-                <h3 id="findings-heading" className="text-sm font-semibold text-slate-100">
-                  Hallazgos de Auditoría
-                </h3>
-              </div>
-              <span className="badge-neutral font-mono tabular-nums">
-                {docFindings.length}
-              </span>
-            </div>
-
-            {docFindings.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-slate-400">
-                {stepper.isProcessing
-                  ? 'El análisis de Amazon Bedrock aún está en curso.'
-                  : 'No se detectaron hallazgos de riesgo ni discrepancias para este documento.'}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border-subtle">
-                {docFindings.map((finding) => {
-                  const findingVariant = getRiskBadgeVariant(finding.severity);
-                  const hasImpact =
-                    typeof finding.estimatedImpactUsd === 'number' &&
-                    Number.isFinite(finding.estimatedImpactUsd) &&
-                    finding.estimatedImpactUsd > 0;
-
-                  return (
-                    <li key={finding.id} className="space-y-2.5 px-4 py-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={VARIANT_BADGE_CLASSES[findingVariant]}>
-                            {getRiskLevelLabel(finding.severity)}
-                          </span>
-                          <span className="badge-neutral">
-                            {getFindingCategoryLabel(finding.category)}
-                          </span>
-                        </div>
-                        {hasImpact ? (
-                          <span className="font-mono text-xs font-semibold tabular-nums text-status-critical">
-                            Impacto: {formatCurrencyUsd(finding.estimatedImpactUsd, document.currency)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <h4 className="text-sm font-semibold text-slate-50">{finding.title}</h4>
-                      <p className="text-xs leading-relaxed text-slate-300">
-                        {finding.explanation}
-                      </p>
-
-                      {finding.evidenceQuote?.trim() ? (
-                        <blockquote className="rounded-lg border border-border-subtle bg-canvas/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-300">
-                          {finding.evidenceQuote}
-                        </blockquote>
-                      ) : null}
-
-                      {finding.recommendedAction?.trim() ? (
-                        <p className="text-xs text-accent-cyan">
-                          <span className="font-semibold">Acción recomendada:</span>{' '}
-                          {finding.recommendedAction}
-                        </p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          {/* Bitácora Cronológica AuditEvent */}
-          <section aria-labelledby="audit-events-heading" className="finops-card overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
-                <h3 id="audit-events-heading" className="text-sm font-semibold text-slate-100">
-                  Bitácora Cronológica (AuditEvent)
-                </h3>
-              </div>
+              </button>
 
               <button
                 type="button"
-                onClick={reloadEvents}
-                disabled={isEventsLoading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-accent-cyan/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer disabled:opacity-50"
+                onClick={() => setActiveTab('data')}
+                className={`-mb-px shrink-0 border-b-2 py-2.5 transition-colors cursor-pointer ${
+                  activeTab === 'data'
+                    ? 'border-accent-cyan text-slate-50'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
               >
-                <RefreshCw
-                  className={`h-3 w-3 ${isEventsLoading ? 'motion-safe:animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>Recargar</span>
+                Datos y OCR
               </button>
-            </div>
 
-            {isEventsLoading && auditEvents.length === 0 ? (
-              <div className="flex items-center gap-2 px-4 py-4 text-xs text-slate-400">
-                <Loader2
-                  className="h-3.5 w-3.5 motion-safe:animate-spin text-accent-cyan"
-                  aria-hidden="true"
-                />
-                <span>Consultando eventos en AWS AppSync...</span>
-              </div>
-            ) : eventsError ? (
-              <div className="p-4">
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-status-warn/40 bg-status-warn/10 px-3.5 py-3 text-xs text-amber-100"
-                >
-                  <AlertTriangle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
-                    aria-hidden="true"
-                  />
-                  <span>{eventsError}</span>
-                </div>
-              </div>
-            ) : auditEvents.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-slate-400">
-                Sin eventos de auditoría registrados todavía para este documento.
-              </p>
-            ) : (
-              <ol className="divide-y divide-border-subtle">
-                {auditEvents.map((eventItem) => (
-                  <li key={eventItem.id} className="px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-100">
-                        <span
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className={`-mb-px shrink-0 border-b-2 py-2.5 transition-colors cursor-pointer ${
+                  activeTab === 'events'
+                    ? 'border-accent-cyan text-slate-50'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Bitácora
+                {auditEvents.length > 0 ? (
+                  <span className="ml-1.5 font-mono-nums text-slate-300">
+                    ({auditEvents.length})
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('preview')}
+                className={`-mb-px shrink-0 border-b-2 py-2.5 transition-colors xl:hidden cursor-pointer ${
+                  activeTab === 'preview'
+                    ? 'border-accent-cyan text-slate-50'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Documento S3
+              </button>
+            </nav>
+
+            {/* Contenido de pestaña con scroll independiente */}
+            <div
+              ref={drawerBodyRef}
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
+            >
+              {activeTab === 'audit' ? (
+                <>
+                  {/* Alerta de duplicado SHA-256 */}
+                  {targetDoc.status === 'FLAGGED_DUPLICATE' || targetDoc.cacheHit === true ? (
+                    <section
+                      aria-label="Alerta de documento duplicado"
+                      className="rounded-lg border border-status-critical/40 bg-status-critical/10 p-4"
+                    >
+                      <div className="flex items-start gap-3">
+                        <DatabaseZap
+                          className="mt-0.5 h-4 w-4 shrink-0 text-status-critical"
                           aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full bg-accent-indigo"
                         />
-                        <span>{getAuditActionLabel(eventItem.action)}</span>
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                        {formatDateTimeEs(eventItem.createdAt)}
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-semibold text-rose-100">
+                              Duplicado interceptado por caché SHA-256
+                            </h3>
+                            <span className="badge-ok font-mono-nums">Costo IA $0.0000 USD</span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-rose-100/90">
+                            {targetDoc.summary?.trim() ||
+                              'Archivo idéntico byte a byte a un documento previo; bloqueado antes de invocar Textract o Bedrock.'}
+                          </p>
+                          {targetDoc.duplicateOfDocumentId ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenDocument(targetDoc.duplicateOfDocumentId as string)
+                              }
+                              className="finops-press inline-flex items-center gap-1.5 rounded-md border border-status-critical/40 bg-surface px-3 py-1.5 text-xs font-semibold text-rose-100 hover:border-accent-cyan/50 hover:text-accent-cyan cursor-pointer"
+                            >
+                              <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                Abrir original
+                                {duplicateOriginal ? `: ${duplicateOriginal.title}` : ''}
+                              </span>
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {/* Comparativa Contrato Pactado vs. Factura Cobrada */}
+                  {overchargeComparison !== null ? (
+                    <section
+                      aria-labelledby="overcharge-comparison-heading"
+                      className="finops-strip divide-y divide-border-subtle border-status-critical/40"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Scale className="h-4 w-4 text-status-critical" aria-hidden="true" />
+                          <h3
+                            id="overcharge-comparison-heading"
+                            className="text-xs font-semibold text-slate-50 sm:text-sm"
+                          >
+                            Contrato Pactado vs. Factura Cobrada
+                          </h3>
+                        </div>
+                        <span className="badge-critical font-mono-nums">
+                          {overchargeComparison.differenceUsd > 0 ? '+' : ''}
+                          {formatCurrencyUsd(
+                            overchargeComparison.differenceUsd,
+                            overchargeComparison.currency,
+                          )}{' '}
+                          ({overchargeComparison.differencePercent > 0 ? '+' : ''}
+                          {overchargeComparison.differencePercent.toFixed(2)}%)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-px bg-border-subtle sm:grid-cols-2">
+                        <div className="bg-surface px-4 py-3.5">
+                          <p className="text-xs font-medium text-emerald-300">
+                            Tope pactado en contrato
+                          </p>
+                          <p className="mt-1 font-mono-nums text-xl font-semibold text-slate-50">
+                            {formatCurrencyUsd(
+                              overchargeComparison.contractCapUsd,
+                              overchargeComparison.currency,
+                            )}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-slate-400">
+                            {overchargeComparison.contractTitle}
+                          </p>
+                        </div>
+
+                        <div className="bg-surface px-4 py-3.5">
+                          <p className="text-xs font-medium text-rose-300">
+                            Monto cobrado en factura
+                          </p>
+                          <p className="mt-1 font-mono-nums text-xl font-semibold text-rose-200">
+                            {formatCurrencyUsd(
+                              overchargeComparison.invoiceTotalUsd,
+                              overchargeComparison.currency,
+                            )}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-slate-400">
+                            {targetDoc.invoiceNumber?.trim()
+                              ? `Factura ${targetDoc.invoiceNumber}`
+                              : targetDoc.fileName}
+                          </p>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const baseline = Math.max(
+                          overchargeComparison.contractCapUsd,
+                          overchargeComparison.invoiceTotalUsd,
+                          1,
+                        );
+                        const capPct = Math.min(
+                          100,
+                          Math.max(4, Math.round((overchargeComparison.contractCapUsd / baseline) * 100)),
+                        );
+                        const invoicePct = Math.min(
+                          100,
+                          Math.max(4, Math.round((overchargeComparison.invoiceTotalUsd / baseline) * 100)),
+                        );
+
+                        return (
+                          <div className="space-y-3 bg-canvas/45 px-4 py-3">
+                            <div className="space-y-2">
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-xs text-slate-300">
+                                  <span>Tope mensual autorizado</span>
+                                  <span className="font-mono-nums text-emerald-300">100%</span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                                  <div
+                                    className="h-full rounded-full bg-status-ok"
+                                    style={{ width: `${capPct}%` }}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-xs text-slate-300">
+                                  <span>Total facturado</span>
+                                  <span className="font-mono-nums text-rose-300">
+                                    +{overchargeComparison.differencePercent.toFixed(2)}% exceso
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                                  <div
+                                    className="h-full rounded-full bg-status-critical"
+                                    style={{ width: `${invoicePct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => onOpenDocument(overchargeComparison.contractDocumentId)}
+                                className="finops-press inline-flex items-center gap-1.5 rounded-md border border-accent-cyan/40 bg-accent-cyan/10 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-accent-cyan/20 cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Abrir contrato relacionado</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </section>
+                  ) : null}
+
+                  {/* Resumen ejecutivo IA */}
+                  <section className="rounded-lg border border-border-subtle bg-canvas/40 px-4 py-3.5">
+                    <h3 className="text-xs font-semibold text-slate-300">
+                      Resumen ejecutivo de auditoría IA
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                      {targetDoc.summary?.trim() ||
+                        'El pipeline está procesando este documento; el resumen aparecerá automáticamente al concluir Bedrock.'}
+                    </p>
+                  </section>
+
+                  {/* Hallazgos de Auditoría */}
+                  <section aria-labelledby="findings-heading" className="finops-strip">
+                    <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+                      <h3 id="findings-heading" className="text-xs font-semibold text-slate-100 sm:text-sm">
+                        Hallazgos detectados
+                      </h3>
+                      <span className="font-mono-nums text-xs text-slate-400">
+                        {docFindings.length}
                       </span>
                     </div>
 
-                    <p className="mt-1 pl-4 text-xs text-slate-400">
-                      <span className="font-medium text-slate-300">{eventItem.actorEmail}</span>{' '}
-                      <span aria-hidden="true">·</span>{' '}
-                      <span>{getActorRoleLabel(eventItem.actorRole)}</span>
-                    </p>
-
-                    {eventItem.details?.trim() ? (
-                      <p className="mt-1.5 pl-4 text-xs leading-relaxed text-slate-300">
-                        {eventItem.details}
+                    {docFindings.length === 0 ? (
+                      <p className="px-4 py-4 text-xs text-slate-400">
+                        {stepper.isProcessing
+                          ? 'El análisis de Amazon Bedrock aún está en curso.'
+                          : 'No se detectaron discrepancias ni riesgos para este documento.'}
                       </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+                    ) : (
+                      <ul className="divide-y divide-border-subtle">
+                        {docFindings.map((finding) => {
+                          const findingVariant = getRiskBadgeVariant(finding.severity);
+                          const hasImpact =
+                            typeof finding.estimatedImpactUsd === 'number' &&
+                            Number.isFinite(finding.estimatedImpactUsd) &&
+                            finding.estimatedImpactUsd > 0;
 
-          {/* Decisión Financiera RBAC */}
-          <section aria-labelledby="rbac-approval-heading" className="finops-card overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
-                <h3 id="rbac-approval-heading" className="text-sm font-semibold text-slate-100">
-                  Decisión Financiera RBAC
-                </h3>
-              </div>
-              <span className="badge-indigo font-mono">FINANCE_APPROVER</span>
+                          return (
+                            <li key={finding.id} className="space-y-2 px-4 py-3.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={VARIANT_BADGE_CLASSES[findingVariant]}>
+                                    {getRiskLevelLabel(finding.severity)}
+                                  </span>
+                                  <span className="badge-neutral">
+                                    {getFindingCategoryLabel(finding.category)}
+                                  </span>
+                                </div>
+
+                                {hasImpact ? (
+                                  <span className="font-mono-nums text-xs font-semibold text-rose-300">
+                                    Impacto:{' '}
+                                    {formatCurrencyUsd(finding.estimatedImpactUsd, targetDoc.currency)}
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <h4 className="text-sm font-semibold text-slate-50">
+                                {finding.title}
+                              </h4>
+                              <p className="text-xs leading-relaxed text-slate-300">
+                                {finding.explanation}
+                              </p>
+
+                              {finding.evidenceQuote?.trim() ? (
+                                <blockquote className="rounded-md border border-border-subtle bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-300">
+                                  {finding.evidenceQuote}
+                                </blockquote>
+                              ) : null}
+
+                              {finding.recommendedAction?.trim() ? (
+                                <p className="text-xs text-sky-300">
+                                  <span className="font-semibold">Acción recomendada:</span>{' '}
+                                  {finding.recommendedAction}
+                                </p>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                </>
+              ) : null}
+
+              {activeTab === 'data' ? (
+                <>
+                  <section aria-label="Campos extraídos" className="finops-strip">
+                    <dl className="grid grid-cols-1 gap-px bg-border-subtle text-xs sm:grid-cols-2">
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">Proveedor</dt>
+                        <dd className="mt-1 font-medium text-slate-100">
+                          {targetDoc.vendorName?.trim() || '—'}
+                        </dd>
+                        {targetDoc.vendorNormalized?.trim() ? (
+                          <dd className="mt-0.5 font-mono text-[11px] text-slate-400">
+                            Canónico: {targetDoc.vendorNormalized}
+                          </dd>
+                        ) : null}
+                      </div>
+
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">Monto e impuestos</dt>
+                        <dd className="mt-1 font-mono-nums text-sm font-semibold text-slate-50">
+                          {formatCurrencyUsd(targetDoc.totalAmount, targetDoc.currency)}
+                        </dd>
+                        <dd className="mt-0.5 font-mono-nums text-xs text-slate-400">
+                          IVA / Impuestos: {formatCurrencyUsd(targetDoc.taxAmount, targetDoc.currency)}
+                        </dd>
+                      </div>
+
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">Folio / Referencia</dt>
+                        <dd className="mt-1 font-mono-nums text-slate-100">
+                          {targetDoc.invoiceNumber?.trim() || '—'}
+                        </dd>
+                      </div>
+
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">
+                          Emisión / Vencimiento
+                        </dt>
+                        <dd className="mt-1 font-mono-nums text-slate-100">
+                          {formatDateEs(targetDoc.issueDate)} · {formatDateEs(targetDoc.dueDate)}
+                        </dd>
+                      </div>
+
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">
+                          Tope mensual contractual
+                        </dt>
+                        <dd className="mt-1 font-mono-nums font-semibold text-emerald-300">
+                          {formatCurrencyUsd(targetDoc.contractMonthlyCap, targetDoc.currency)}
+                        </dd>
+                      </div>
+
+                      <div className="bg-surface px-4 py-3">
+                        <dt className="text-xs font-medium text-slate-400">Fecha de renovación</dt>
+                        <dd className="mt-1 font-mono-nums text-slate-100">
+                          {formatDateEs(targetDoc.renewalDate)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+
+                  {extractedTokens ? (
+                    <p className="font-mono-nums text-xs text-slate-400">
+                      Tokens Bedrock: {formatTokenCount(extractedTokens.inputTokens)} entrada ·{' '}
+                      {formatTokenCount(extractedTokens.outputTokens)} salida
+                    </p>
+                  ) : null}
+
+                  {lineItems.length > 0 ? (
+                    <section aria-label="Partidas OCR" className="finops-strip">
+                      <div className="border-b border-border-subtle px-4 py-2.5 text-xs font-semibold text-slate-200">
+                        Partidas extraídas ({lineItems.length})
+                      </div>
+                      <ul className="divide-y divide-border-subtle text-xs">
+                        {lineItems.map((item, idx) => (
+                          <li
+                            key={`${item.description}-${idx}`}
+                            className="flex items-center justify-between gap-3 px-4 py-2.5"
+                          >
+                            <span className="text-slate-200">
+                              {item.description}
+                              {item.quantity ? (
+                                <span className="ml-2 font-mono text-[11px] text-slate-400">
+                                  (Cant: {item.quantity})
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="shrink-0 font-mono-nums text-slate-100">
+                              {formatCurrencyUsd(
+                                item.price ?? item.unitPrice,
+                                targetDoc.currency,
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+
+                  {targetDoc.rawTextPreview?.trim() ? (
+                    <section className="space-y-1.5">
+                      <h3 className="text-xs font-semibold text-slate-300">
+                        Texto OCR capturado (Textract / Bedrock)
+                      </h3>
+                      <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-lg border border-border-subtle bg-canvas p-3.5 font-mono text-xs leading-relaxed text-slate-300">
+                        {targetDoc.rawTextPreview}
+                      </pre>
+                    </section>
+                  ) : null}
+                </>
+              ) : null}
+
+              {activeTab === 'events' ? (
+                <section aria-labelledby="audit-events-heading" className="finops-strip">
+                  <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <History className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
+                      <h3
+                        id="audit-events-heading"
+                        className="text-xs font-semibold text-slate-100 sm:text-sm"
+                      >
+                        Bitácora cronológica (AuditEvent)
+                      </h3>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={reloadEvents}
+                      disabled={isEventsLoading}
+                      className="finops-press inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 ${isEventsLoading ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>Recargar</span>
+                    </button>
+                  </div>
+
+                  {isEventsLoading && auditEvents.length === 0 ? (
+                    <div className="flex items-center gap-2 px-4 py-4 text-xs text-slate-400">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-cyan" aria-hidden="true" />
+                      <span>Consultando eventos en AWS AppSync...</span>
+                    </div>
+                  ) : eventsError ? (
+                    <div className="p-4">
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-md border border-status-warn/40 bg-status-warn/10 px-3 py-2.5 text-xs text-amber-100"
+                      >
+                        <AlertTriangle
+                          className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
+                          aria-hidden="true"
+                        />
+                        <span>{eventsError}</span>
+                      </div>
+                    </div>
+                  ) : auditEvents.length === 0 ? (
+                    <p className="px-4 py-4 text-xs text-slate-400">
+                      Sin eventos de auditoría registrados todavía para este documento.
+                    </p>
+                  ) : (
+                    <ol className="divide-y divide-border-subtle">
+                      {auditEvents.map((eventItem) => (
+                        <li key={eventItem.id} className="px-4 py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-100">
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 shrink-0 rounded-full bg-accent-indigo"
+                              />
+                              <span>{getAuditActionLabel(eventItem.action)}</span>
+                            </span>
+                            <span className="font-mono-nums text-xs text-slate-400">
+                              {formatDateTimeEs(eventItem.createdAt)}
+                            </span>
+                          </div>
+
+                          <p className="mt-1 pl-4 text-xs text-slate-400">
+                            <span className="text-slate-300">{eventItem.actorEmail}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{getActorRoleLabel(eventItem.actorRole)}</span>
+                          </p>
+
+                          {eventItem.details?.trim() ? (
+                            <p className="mt-1.5 pl-4 text-xs leading-relaxed text-slate-300">
+                              {eventItem.details}
+                            </p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              ) : null}
+
+              {activeTab === 'preview' ? (
+                <div className="finops-strip xl:hidden">{renderPreviewPanelContent(true)}</div>
+              ) : null}
             </div>
 
-            <div className="space-y-4 p-4">
+            {/* Footer Sticky de Decisión Financiera RBAC */}
+            <footer
+              aria-labelledby="rbac-approval-heading"
+              className="shrink-0 border-t border-border-strong bg-surface-elevated/60 px-5 py-3.5"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
+                  <h3 id="rbac-approval-heading" className="text-xs font-semibold text-slate-100">
+                    Decisión Financiera RBAC
+                  </h3>
+                </div>
+                <span className="font-mono text-[11px] text-indigo-300">FINANCE_APPROVER</span>
+              </div>
+
               {hasRecordedReview ? (
-                <div className="space-y-1.5 rounded-lg border border-border-subtle bg-canvas/50 p-3.5 text-xs">
+                <div className="mb-2.5 rounded-md border border-border-subtle bg-canvas/60 px-3 py-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-slate-100">
-                      Decisión registrada: {getDocumentStatusLabel(document.status)}
+                      Resolución: {getDocumentStatusLabel(targetDoc.status)}
                     </span>
-                    {document.reviewedAt ? (
-                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                        {formatDateTimeEs(document.reviewedAt)}
+                    {targetDoc.reviewedAt ? (
+                      <span className="font-mono-nums text-xs text-slate-400">
+                        {formatDateTimeEs(targetDoc.reviewedAt)}
                       </span>
                     ) : null}
                   </div>
-                  {document.reviewedByEmail ? (
-                    <p className="text-slate-300">
-                      Revisado por:{' '}
-                      <span className="font-mono text-slate-100">{document.reviewedByEmail}</span>
+                  {targetDoc.reviewedByEmail ? (
+                    <p className="mt-0.5 text-slate-400">
+                      Revisor: <span className="font-mono text-slate-200">{targetDoc.reviewedByEmail}</span>
                     </p>
                   ) : null}
-                  {document.reviewComment ? (
-                    <p className="rounded border border-border-subtle bg-canvas px-2.5 py-2 text-slate-200">
-                      {document.reviewComment}
-                    </p>
+                  {targetDoc.reviewComment ? (
+                    <p className="mt-1 text-slate-200">{targetDoc.reviewComment}</p>
                   ) : null}
                 </div>
               ) : null}
 
               {approvalPanelState.kind === 'locked_rbac' ? (
-                <div className="rounded-lg border border-accent-indigo/35 bg-accent-indigo/10 p-3.5">
-                  <div className="flex items-start gap-3">
-                    <Lock
-                      className="mt-0.5 h-4 w-4 shrink-0 text-accent-indigo"
-                      aria-hidden="true"
-                    />
-                    <div className="space-y-1 text-xs">
-                      <p className="font-semibold text-indigo-100">
-                        Aprobación bloqueada para el rol Operador
-                      </p>
-                      <p className="leading-relaxed text-indigo-100/90">
-                        {approvalPanelState.reason}
-                      </p>
-                    </div>
+                <div className="flex items-start gap-2.5 rounded-md border border-accent-indigo/35 bg-accent-indigo/10 px-3 py-2.5 text-xs">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent-indigo" aria-hidden="true" />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-indigo-100">
+                      Aprobación bloqueada para el rol Operador
+                    </p>
+                    <p className="leading-snug text-indigo-200/90">
+                      {approvalPanelState.reason}
+                    </p>
                   </div>
                 </div>
               ) : null}
 
-              {approvalPanelState.kind === 'not_allowed' ? (
-                <div className="rounded-lg border border-border-subtle bg-canvas/50 px-3.5 py-3 text-xs text-slate-300">
+              {approvalPanelState.kind === 'not_allowed' && !hasRecordedReview ? (
+                <p className="rounded-md border border-border-subtle bg-canvas/50 px-3 py-2 text-xs text-slate-300">
                   {approvalPanelState.reason}
-                </div>
+                </p>
               ) : null}
 
               {approvalPanelState.kind === 'ready' ? (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {approvalPanelState.helperText ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-status-warn/35 bg-status-warn/10 px-3.5 py-2.5 text-xs text-amber-100">
-                      <AlertTriangle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
-                        aria-hidden="true"
-                      />
+                    <p className="flex items-center gap-1.5 text-xs text-amber-200">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-warn" aria-hidden="true" />
                       <span>{approvalPanelState.helperText}</span>
-                    </div>
+                    </p>
                   ) : null}
+
                   {submitError ? (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-status-critical/40 bg-status-critical/10 px-3.5 py-2.5 text-xs text-rose-100"
+                      className="flex items-start gap-2 rounded-md border border-status-critical/40 bg-status-critical/10 px-3 py-2 text-xs text-rose-100"
                     >
                       <AlertCircle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-status-critical"
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-critical"
                         aria-hidden="true"
                       />
                       <span>{submitError}</span>
@@ -1397,31 +1513,31 @@ export function DocumentDetailDrawer({
                   {submitSuccess ? (
                     <div
                       role="status"
-                      className="flex items-start gap-2 rounded-lg border border-status-ok/40 bg-status-ok/10 px-3.5 py-2.5 text-xs text-emerald-100"
+                      className="flex items-start gap-2 rounded-md border border-status-ok/40 bg-status-ok/10 px-3 py-2 text-xs text-emerald-100"
                     >
                       <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-status-ok"
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-ok"
                         aria-hidden="true"
                       />
                       <span>{submitSuccess}</span>
                     </div>
                   ) : null}
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="mb-1 flex items-center justify-between gap-2">
                       <label
                         htmlFor="approval-comment-textarea"
-                        className="text-xs font-medium text-slate-200"
+                        className="text-xs font-medium text-slate-300"
                       >
-                        Comentario de auditoría financiera (obligatorio)
+                        Comentario de auditoría (obligatorio)
                       </label>
-                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                      <span className="font-mono-nums text-[11px] text-slate-400">
                         {comment.length}/{MAX_COMMENT_LENGTH}
                       </span>
                     </div>
                     <textarea
                       id="approval-comment-textarea"
-                      rows={3}
+                      rows={2}
                       maxLength={MAX_COMMENT_LENGTH}
                       disabled={submittingDecision !== null}
                       value={comment}
@@ -1431,35 +1547,32 @@ export function DocumentDetailDrawer({
                           setCommentError(null);
                         }
                       }}
-                      placeholder="Justifica la aprobación o rechazo (ej. Sobrecobro de +$350.00 USD respecto al contrato vigente)..."
-                      className="w-full rounded-lg border border-border-strong bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 disabled:opacity-60"
+                      placeholder="Justifica la aprobación o rechazo (ej. Sobrecobro de +$350.00 USD)..."
+                      className="w-full rounded-md border border-border-strong bg-canvas px-3 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
                     />
                     {commentError ? (
-                      <p role="alert" className="text-xs text-status-critical">
+                      <p role="alert" className="mt-1 text-xs text-rose-300">
                         {commentError}
                       </p>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     {approvalPanelState.allowApprove ? (
                       <button
                         type="button"
                         disabled={submittingDecision !== null}
                         onClick={() => void handleApprovalSubmit('APPROVED')}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-status-ok/45 bg-status-ok/15 px-4 py-2.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-status-ok/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                        className="finops-press inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-status-ok/45 bg-status-ok/15 px-3.5 py-2 text-xs font-semibold text-emerald-100 hover:bg-status-ok/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {submittingDecision === 'APPROVED' ? (
                           <>
-                            <Loader2
-                              className="h-4 w-4 motion-safe:animate-spin"
-                              aria-hidden="true"
-                            />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                             <span>Aprobando...</span>
                           </>
                         ) : (
                           <>
-                            <CheckCircle2 className="h-4 w-4 text-status-ok" aria-hidden="true" />
+                            <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" aria-hidden="true" />
                             <span>Aprobar documento</span>
                           </>
                         )}
@@ -1471,22 +1584,16 @@ export function DocumentDetailDrawer({
                         type="button"
                         disabled={submittingDecision !== null}
                         onClick={() => void handleApprovalSubmit('REJECTED')}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-status-critical/45 bg-status-critical/15 px-4 py-2.5 text-xs font-semibold text-rose-100 transition-colors hover:bg-status-critical/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                        className="finops-press inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-status-critical/45 bg-status-critical/15 px-3.5 py-2 text-xs font-semibold text-rose-100 hover:bg-status-critical/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {submittingDecision === 'REJECTED' ? (
                           <>
-                            <Loader2
-                              className="h-4 w-4 motion-safe:animate-spin"
-                              aria-hidden="true"
-                            />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                             <span>Rechazando...</span>
                           </>
                         ) : (
                           <>
-                            <XCircle
-                              className="h-4 w-4 text-status-critical"
-                              aria-hidden="true"
-                            />
+                            <XCircle className="h-3.5 w-3.5 text-status-critical" aria-hidden="true" />
                             <span>Rechazar documento</span>
                           </>
                         )}
@@ -1495,8 +1602,8 @@ export function DocumentDetailDrawer({
                   </div>
                 </div>
               ) : null}
-            </div>
-          </section>
+            </footer>
+          </div>
         </div>
       </section>
     </div>

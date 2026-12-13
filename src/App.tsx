@@ -2,20 +2,24 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   AlertTriangle,
   Loader2,
+  Play,
   RefreshCw,
-  ShieldCheck,
+  UploadCloud,
 } from 'lucide-react';
 import { LoginView } from './components/auth/LoginView';
 import { CopilotPanel } from './components/copilot/CopilotPanel';
 import { KpiStrip } from './components/dashboard/KpiStrip';
-import { DemoKitButton } from './components/documents/DemoKitButton';
+import { DemoKitBanner } from './components/documents/DemoKitBanner';
 import { DocumentDetailDrawer } from './components/documents/DocumentDetailDrawer';
 import { DocumentPipelineTable } from './components/documents/DocumentPipelineTable';
-import { UploadZone } from './components/documents/UploadZone';
-import { FinOpsHeader } from './components/layout/FinOpsHeader';
+import { UploadModal } from './components/documents/UploadModal';
+import { DocOpsBrandMark } from './components/layout/DocOpsBrandMark';
+import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import { AwsTelemetryView } from './components/observability/AwsTelemetryView';
 import { useAuth, type AuthUser } from './contexts/AuthContext';
+import { useDemoKitRunner } from './hooks/useDemoKitRunner';
 import { useDocOpsData } from './hooks/useDocOpsData';
+import { useDocumentUploadQueue } from './hooks/useDocumentUploadQueue';
 import { computeFinOpsKpis } from './lib/kpiMetrics';
 import type { DocOpsActiveView } from './lib/types';
 
@@ -30,6 +34,7 @@ function AuthenticatedWorkspace({
 }: AuthenticatedWorkspaceProps): ReactElement {
   const [activeView, setActiveView] = useState<DocOpsActiveView>('audit');
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   const {
     documents,
@@ -40,6 +45,9 @@ function AuthenticatedWorkspace({
     error,
     retrySync,
   } = useDocOpsData(true);
+
+  const demoRunner = useDemoKitRunner(user.email, documents);
+  const uploadQueue = useDocumentUploadQueue(user.email);
 
   const summary = useMemo(
     () =>
@@ -67,26 +75,23 @@ function AuthenticatedWorkspace({
     setSelectedDocumentId(null);
   }, []);
 
-  const mainSpacingClass = activeView === 'copilot' ? 'py-4 space-y-4' : 'py-5 space-y-5';
-
   return (
-    <div className="min-h-screen font-sans text-slate-100">
-      <FinOpsHeader
-        activeView={activeView}
-        onSelectView={setActiveView}
-        userEmail={user.email}
-        role={user.role}
-        pendingCount={summary.pendingApprovalCount}
-        isSynced={isSynced}
-        hasSyncError={error !== null}
-        onSignOut={signOutUser}
-      />
-
-      <main className={`mx-auto w-full max-w-[1440px] px-4 sm:px-6 ${mainSpacingClass}`}>
+    <WorkspaceShell
+      activeView={activeView}
+      onSelectView={setActiveView}
+      userEmail={user.email}
+      role={user.role}
+      pendingCount={summary.pendingApprovalCount}
+      isSynced={isSynced}
+      hasSyncError={error !== null}
+      onRetrySync={retrySync}
+      onSignOut={signOutUser}
+    >
+      <div className="space-y-5">
         {error ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-critical/35 bg-status-critical/10 px-4 py-3 text-sm text-rose-100"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-critical/35 bg-status-critical/10 px-4 py-3 text-sm text-rose-100"
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle
@@ -104,7 +109,7 @@ function AuthenticatedWorkspace({
             <button
               type="button"
               onClick={retrySync}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-status-critical/40 bg-surface px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-surface-elevated cursor-pointer"
+              className="finops-press inline-flex shrink-0 items-center gap-1.5 rounded-md border border-status-critical/40 bg-surface px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-surface-elevated cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reintentar</span>
@@ -113,20 +118,91 @@ function AuthenticatedWorkspace({
         ) : null}
 
         {activeView === 'audit' ? (
-          <>
+          <div className="space-y-5">
+            {/* Encabezado editorial Audit-First */}
+            <header
+              aria-labelledby="audit-view-heading"
+              className="flex flex-wrap items-start justify-between gap-3"
+            >
+              <div>
+                <h1
+                  id="audit-view-heading"
+                  className="text-lg font-semibold tracking-tight text-slate-50 sm:text-xl"
+                >
+                  Auditoría Financiera y Contractual
+                </h1>
+                <p className="mt-0.5 text-sm text-slate-400">
+                  Detección de sobrecobros, deduplicación SHA-256 y aprobaciones RBAC en tiempo real.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="finops-press inline-flex h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3.5 text-xs font-semibold text-slate-100 hover:border-accent-cyan/50 hover:text-white cursor-pointer"
+                >
+                  <UploadCloud className="h-4 w-4 text-accent-cyan" aria-hidden="true" />
+                  <span>Cargar documento</span>
+                  {uploadQueue.activeUploadCount > 0 ? (
+                    <span className="font-mono-nums text-accent-cyan">
+                      ({uploadQueue.activeUploadCount})
+                    </span>
+                  ) : null}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={demoRunner.isLocked}
+                  aria-busy={demoRunner.isRunning}
+                  onClick={() => {
+                    void demoRunner.startDemo();
+                  }}
+                  className="finops-press inline-flex h-9 items-center gap-1.5 rounded-md bg-accent-indigo px-3.5 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {demoRunner.isRunning ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Ejecutando demo...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                      <span>Escenario Demo (3 archivos)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </header>
+
             <KpiStrip summary={summary} isLoading={isLoading} />
 
-            <section
-              aria-label="Carga documental y escenario de demostración"
-              className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
-            >
-              <div className="lg:col-span-7">
-                <UploadZone uploadedByEmail={user.email} />
+            <DemoKitBanner runner={demoRunner} />
+
+            {!isUploadModalOpen && uploadQueue.activeUploadCount > 0 ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-cyan/35 bg-accent-cyan/10 px-4 py-2.5 text-xs text-sky-100"
+              >
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-cyan" aria-hidden="true" />
+                  <span>
+                    Subiendo{' '}
+                    <span className="font-mono-nums font-semibold">
+                      {uploadQueue.activeUploadCount}
+                    </span>{' '}
+                    {uploadQueue.activeUploadCount === 1 ? 'archivo' : 'archivos'} a Amazon S3...
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  className="font-semibold text-accent-cyan hover:underline cursor-pointer"
+                >
+                  Ver cola de carga
+                </button>
               </div>
-              <div className="lg:col-span-5">
-                <DemoKitButton uploadedByEmail={user.email} documents={documents} />
-              </div>
-            </section>
+            ) : null}
 
             <DocumentPipelineTable
               documents={documents}
@@ -135,8 +211,13 @@ function AuthenticatedWorkspace({
               isSynced={isSynced}
               selectedDocumentId={selectedDocumentId}
               onSelectDocument={openDocument}
+              onOpenUpload={() => setIsUploadModalOpen(true)}
+              onStartDemo={() => {
+                void demoRunner.startDemo();
+              }}
+              isDemoRunning={demoRunner.isLocked}
             />
-          </>
+          </div>
         ) : null}
 
         {activeView === 'copilot' ? (
@@ -155,7 +236,16 @@ function AuthenticatedWorkspace({
             isSynced={isSynced}
           />
         ) : null}
-      </main>
+      </div>
+
+      <UploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        queueItems={uploadQueue.queueItems}
+        hasClearableItems={uploadQueue.hasClearableItems}
+        onEnqueueFiles={uploadQueue.enqueueFiles}
+        onClearCompleted={uploadQueue.clearCompleted}
+      />
 
       <DocumentDetailDrawer
         document={selectedDocument}
@@ -165,7 +255,7 @@ function AuthenticatedWorkspace({
         onClose={closeDocument}
         onOpenDocument={openDocument}
       />
-    </div>
+    </WorkspaceShell>
   );
 }
 
@@ -177,18 +267,14 @@ export function App(): ReactElement {
 
   if (status === 'loading') {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center px-4 font-sans text-slate-100">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 font-sans text-slate-100">
         <div className="finops-card flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10">
-            <ShieldCheck className="h-5 w-5 text-accent-cyan" aria-hidden="true" />
-          </div>
+          <DocOpsBrandMark className="h-8 w-8" />
           <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
             <Loader2 className="h-4 w-4 animate-spin text-accent-cyan" aria-hidden="true" />
             <span>Verificando sesión segura en Cognito...</span>
           </div>
-          <p className="font-mono-nums text-xs text-slate-400">
-            DocOps Copilot · us-east-1
-          </p>
+          <p className="font-mono text-xs text-slate-400">DocOps Copilot · us-east-1</p>
         </div>
       </main>
     );

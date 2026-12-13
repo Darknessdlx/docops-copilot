@@ -2,8 +2,6 @@ import { useMemo, type ReactElement } from 'react';
 import {
   Activity,
   BellRing,
-  Clock,
-  Coins,
   Cpu,
   Database,
   Globe,
@@ -430,18 +428,17 @@ export function AwsTelemetryView({
           <section
             aria-label="Cargando indicadores de telemetría"
             aria-busy="true"
-            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+            className="finops-strip"
           >
-            {SKELETON_KPI_KEYS.map((key) => (
-              <div key={key} className="finops-card motion-safe:animate-pulse p-4">
-                <div className="flex items-center justify-between gap-3">
+            <div className="grid grid-cols-1 gap-px bg-border-subtle sm:grid-cols-2 xl:grid-cols-4">
+              {SKELETON_KPI_KEYS.map((key) => (
+                <div key={key} className="bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
                   <div className="h-3.5 w-32 rounded bg-surface-elevated" />
-                  <div className="h-4 w-4 rounded bg-surface-elevated" />
+                  <div className="mt-2.5 h-7 w-28 rounded bg-surface-elevated" />
+                  <div className="mt-2.5 h-3.5 w-40 rounded bg-surface-elevated" />
                 </div>
-                <div className="mt-3 h-7 w-28 rounded bg-surface-elevated" />
-                <div className="mt-4 h-3 w-full rounded bg-surface-elevated" />
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
 
           <section
@@ -452,7 +449,7 @@ export function AwsTelemetryView({
             {SKELETON_CHART_KEYS.map((key, idx) => (
               <div
                 key={key}
-                className={`finops-card motion-safe:animate-pulse p-5 ${
+                className={`finops-card p-5 ${
                   idx === 0 ? 'xl:col-span-2' : ''
                 }`}
               >
@@ -464,130 +461,98 @@ export function AwsTelemetryView({
         </>
       ) : (
         <>
-          {/* Tira de 4 KPIs reales de telemetría */}
+          {/* Tira unificada 1px de 4 KPIs reales de telemetría */}
           <section
             aria-label="Indicadores de telemetría FinOps"
-            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+            className="finops-strip"
           >
-            {/* 1. Eventos Registrados */}
-            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
-              <div>
-                <div className="flex items-center justify-between gap-2">
+            <div className="grid grid-cols-1 gap-px bg-border-subtle sm:grid-cols-2 xl:grid-cols-4">
+              {/* 1. Eventos Registrados */}
+              <article className="flex flex-col justify-between gap-2 bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+                <div>
                   <h2 className="text-xs font-medium text-slate-400">
-                    Eventos Registrados
+                    Eventos registrados
                   </h2>
-                  <Activity className="h-4 w-4 shrink-0 text-accent-indigo" aria-hidden="true" />
+                  <p className="mt-1.5 font-mono-nums text-2xl font-semibold tracking-tight text-slate-50">
+                    {formatTokenCount(overview.totalEvents)}
+                  </p>
                 </div>
-                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
-                  {formatTokenCount(overview.totalEvents)}
-                </p>
-              </div>
-              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
-                <p className="flex flex-wrap items-center gap-x-1.5">
-                  <span className="font-mono font-mono-nums font-medium tabular-nums text-status-ok">
+                <p className="text-xs text-slate-400">
+                  <span className="font-mono-nums font-medium text-status-ok">
                     {overview.cacheHitEvents}
-                  </span>
-                  <span>
-                    {overview.cacheHitEvents === 1 ? 'caché hit' : 'caché hits'} SHA-256
-                  </span>
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  Sobre{' '}
-                  <span className="font-mono font-mono-nums tabular-nums text-slate-200">
-                    {documents.length}
                   </span>{' '}
-                  {documents.length === 1 ? 'documento' : 'documentos'} en cartera
+                  {overview.cacheHitEvents === 1 ? 'caché hit' : 'caché hits'} SHA-256 ·{' '}
+                  <span className="font-mono-nums text-slate-200">{documents.length}</span> docs
                 </p>
-              </div>
-            </article>
+              </article>
 
-            {/* 2. Latencia Promedio */}
-            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
-              <div>
-                <div className="flex items-center justify-between gap-2">
+              {/* 2. Latencia Promedio */}
+              <article className="flex flex-col justify-between gap-2 bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+                <div>
                   <h2 className="text-xs font-medium text-slate-400">
-                    Latencia Promedio
+                    Latencia promedio
                   </h2>
-                  <Clock className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
+                  <p className="mt-1.5 font-mono-nums text-2xl font-semibold tracking-tight text-accent-cyan">
+                    {overview.totalEvents > 0 ? formatLatencyMs(overview.avgLatencyMs) : '—'}
+                  </p>
                 </div>
-                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-accent-cyan">
-                  {overview.totalEvents > 0 ? formatLatencyMs(overview.avgLatencyMs) : '—'}
-                </p>
-              </div>
-              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
-                <p>Promedio por operación registrada</p>
-                <p className="text-[11px] text-slate-400">
-                  Costo prom./doc:{' '}
-                  <span className="font-mono font-mono-nums tabular-nums text-slate-200">
+                <p className="text-xs text-slate-400">
+                  Costo prom./doc{' '}
+                  <span className="font-mono-nums text-slate-200">
                     {formatAiCostUsd(overview.avgCostPerDocumentUsd)}
                   </span>
                 </p>
-              </div>
-            </article>
+              </article>
 
-            {/* 3. Tokens Consumidos */}
-            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
-              <div>
-                <div className="flex items-center justify-between gap-2">
+              {/* 3. Tokens Consumidos */}
+              <article className="flex flex-col justify-between gap-2 bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+                <div>
                   <h2 className="text-xs font-medium text-slate-400">
-                    Tokens Consumidos
+                    Tokens consumidos
                   </h2>
-                  <Cpu className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
+                  <p className="mt-1.5 font-mono-nums text-2xl font-semibold tracking-tight text-slate-50">
+                    {formatTokenCount(overview.totalTokens)}
+                  </p>
                 </div>
-                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
-                  {formatTokenCount(overview.totalTokens)}
-                </p>
-              </div>
-              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
-                <p className="flex flex-wrap items-center gap-x-1.5">
-                  <span className="font-mono font-mono-nums font-medium tabular-nums text-slate-200">
+                <p className="text-xs text-slate-400">
+                  <span className="font-mono-nums text-slate-200">
                     {formatTokenCount(overview.totalInputTokens)}
-                  </span>
-                  <span>entrada</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono font-mono-nums font-medium tabular-nums text-slate-200">
+                  </span>{' '}
+                  entrada ·{' '}
+                  <span className="font-mono-nums text-slate-200">
                     {formatTokenCount(overview.totalOutputTokens)}
-                  </span>
-                  <span>salida</span>
+                  </span>{' '}
+                  salida
                 </p>
-                <p className="text-[11px] text-slate-400">Conteo Bedrock Converse API</p>
-              </div>
-            </article>
+              </article>
 
-            {/* 4. Ahorro Caché SHA-256 / Costo IA */}
-            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
-              <div>
-                <div className="flex items-center justify-between gap-2">
+              {/* 4. Ahorro Caché SHA-256 / Costo IA */}
+              <article className="flex flex-col justify-between gap-2 bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
+                <div>
                   <h2 className="text-xs font-medium text-slate-400">
-                    Ahorro Caché SHA-256
+                    Ahorro caché SHA-256
                   </h2>
-                  <Coins className="h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+                    <span className="whitespace-nowrap font-mono-nums text-2xl font-semibold tracking-tight text-status-ok">
+                      {formatAiCostUsd(overview.totalCacheSavedUsd)}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap font-mono-nums ${
+                        overview.totalCacheSavedUsd > 0 ? 'badge-ok' : 'badge-neutral'
+                      }`}
+                    >
+                      {overview.savingsRatePercent.toFixed(1)}% ahorro
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="whitespace-nowrap font-mono font-mono-nums text-xl font-semibold tracking-tight tabular-nums text-status-ok xl:text-[22px]">
-                    {formatAiCostUsd(overview.totalCacheSavedUsd)}
-                  </span>
-                  <span
-                    className={`whitespace-nowrap font-mono font-mono-nums text-[11px] tabular-nums ${
-                      overview.totalCacheSavedUsd > 0 ? 'badge-ok' : 'badge-neutral'
-                    }`}
-                  >
-                    {overview.savingsRatePercent.toFixed(1)}% ahorro
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs text-slate-300">
-                  Costo IA real:{' '}
-                  <span className="whitespace-nowrap font-mono font-mono-nums font-medium tabular-nums text-slate-100">
+                <p className="text-xs text-slate-400">
+                  Costo IA real{' '}
+                  <span className="whitespace-nowrap font-mono-nums text-slate-200">
                     {formatAiCostUsd(overview.totalAiCostUsd)}
                   </span>
                 </p>
-              </div>
-              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
-                <p className="text-[11px] text-slate-400">
-                  Deduplicación frente a consumo Bedrock/Textract
-                </p>
-              </div>
-            </article>
+              </article>
+            </div>
           </section>
 
           {/* Estado vacío honesto o 3 Gráficas Recharts */}
@@ -704,7 +669,7 @@ export function AwsTelemetryView({
 
                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
                               <div
-                                className="h-full rounded-full transition-all motion-reduce:transition-none"
+                                className="h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
                                 style={{
                                   width: `${barWidthPct}%`,
                                   backgroundColor: slice.fill,
