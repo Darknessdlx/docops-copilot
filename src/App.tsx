@@ -1,16 +1,19 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
-  Activity,
   AlertTriangle,
-  Bot,
-  FileText,
   Loader2,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { LoginView } from './components/auth/LoginView';
+import { CopilotPanel } from './components/copilot/CopilotPanel';
 import { KpiStrip } from './components/dashboard/KpiStrip';
+import { DemoKitButton } from './components/documents/DemoKitButton';
+import { DocumentDetailDrawer } from './components/documents/DocumentDetailDrawer';
+import { DocumentPipelineTable } from './components/documents/DocumentPipelineTable';
+import { UploadZone } from './components/documents/UploadZone';
 import { FinOpsHeader } from './components/layout/FinOpsHeader';
+import { AwsTelemetryView } from './components/observability/AwsTelemetryView';
 import { useAuth, type AuthUser } from './contexts/AuthContext';
 import { useDocOpsData } from './hooks/useDocOpsData';
 import { computeFinOpsKpis } from './lib/kpiMetrics';
@@ -18,16 +21,16 @@ import type { DocOpsActiveView } from './lib/types';
 
 interface AuthenticatedWorkspaceProps {
   readonly user: AuthUser;
-  readonly isFinanceApprover: boolean;
   readonly signOutUser: () => Promise<void>;
 }
 
 function AuthenticatedWorkspace({
   user,
-  isFinanceApprover,
   signOutUser,
 }: AuthenticatedWorkspaceProps): ReactElement {
   const [activeView, setActiveView] = useState<DocOpsActiveView>('audit');
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+
   const {
     documents,
     findings,
@@ -47,6 +50,22 @@ function AuthenticatedWorkspace({
       }),
     [documents, findings, telemetryMetrics],
   );
+
+  const selectedDocument = useMemo(
+    () =>
+      selectedDocumentId
+        ? documents.find((doc) => doc.id === selectedDocumentId) ?? null
+        : null,
+    [documents, selectedDocumentId],
+  );
+
+  const openDocument = useCallback((documentId: string) => {
+    setSelectedDocumentId(documentId);
+  }, []);
+
+  const closeDocument = useCallback(() => {
+    setSelectedDocumentId(null);
+  }, []);
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-slate-100">
@@ -96,148 +115,54 @@ function AuthenticatedWorkspace({
             <KpiStrip summary={summary} isLoading={isLoading} />
 
             <section
-              aria-labelledby="audit-workspace-heading"
-              className="rounded-xl border border-border-subtle bg-surface p-6"
+              aria-label="Carga documental y escenario de demostración"
+              className="grid grid-cols-1 gap-6 lg:grid-cols-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10">
-                    <FileText className="h-5 w-5 text-accent-cyan" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h1
-                      id="audit-workspace-heading"
-                      className="text-base font-semibold text-slate-50"
-                    >
-                      Bandeja de Auditoría en Tiempo Real
-                    </h1>
-                    <p className="mt-1 text-sm text-slate-400">
-                      Espacio preparado para el{' '}
-                      <span className="font-medium text-slate-200">Lote 3B</span>: Zona de Carga S3,
-                      Kit Demo 1-clic y Tabla en Tiempo Real con Drawer de detalle y flujo RBAC.
-                    </p>
-                  </div>
-                </div>
-
-                <span className="rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs text-slate-300">
-                  Permiso activo:{' '}
-                  <span className="font-semibold text-slate-100">
-                    {isFinanceApprover ? 'Aprobación y carga S3' : 'Carga y consulta'}
-                  </span>
-                </span>
+              <div className="lg:col-span-3">
+                <UploadZone uploadedByEmail={user.email} />
               </div>
-
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-lg border border-border-strong bg-surface-elevated p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                    Documentos sincronizados (AppSync)
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-slate-50">
-                    {documents.length}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {isSynced
-                      ? documents.length === 0
-                        ? 'Sin documentos registrados aún en DynamoDB.'
-                        : 'Suscripción activa sobre el modelo Document.'
-                      : 'Conectando suscripción observeQuery() de Document...'}
-                  </p>
-                </div>
-
-                <div className="rounded-lg border border-border-strong bg-surface-elevated p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                    Hallazgos de auditoría (AuditFinding)
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-slate-50">
-                    {findings.length}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {isSynced
-                      ? findings.length === 0
-                        ? 'Sin hallazgos de riesgo registrados aún.'
-                        : 'Hallazgos sincronizados en tiempo real desde DynamoDB.'
-                      : 'Conectando suscripción observeQuery() de AuditFinding...'}
-                  </p>
-                </div>
+              <div className="lg:col-span-2">
+                <DemoKitButton uploadedByEmail={user.email} documents={documents} />
               </div>
             </section>
+
+            <DocumentPipelineTable
+              documents={documents}
+              findings={findings}
+              isLoading={isLoading}
+              isSynced={isSynced}
+              selectedDocumentId={selectedDocumentId}
+              onSelectDocument={openDocument}
+            />
           </>
         ) : null}
 
         {activeView === 'copilot' ? (
-          <section
-            aria-labelledby="copilot-workspace-heading"
-            className="rounded-xl border border-border-subtle bg-surface p-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-indigo/35 bg-accent-indigo/15">
-                  <Bot className="h-5 w-5 text-accent-indigo" aria-hidden="true" />
-                </div>
-                <div>
-                  <h1
-                    id="copilot-workspace-heading"
-                    className="text-base font-semibold text-slate-50"
-                  >
-                    Copiloto Financiero y Contractual (Amazon Bedrock)
-                  </h1>
-                  <p className="mt-1 text-sm text-slate-400">
-                    Panel preparado para el{' '}
-                    <span className="font-medium text-slate-200">Lote 3C</span> (
-                    <code className="font-mono text-xs text-accent-cyan">CopilotPanel</code>
-                    ): consultas en lenguaje natural sobre contratos, sobrecobros y citas verificables.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-2 text-xs text-slate-300">
-                Cartera sincronizada disponible:{' '}
-                <span className="font-mono font-semibold tabular-nums text-accent-cyan">
-                  {documents.length}
-                </span>{' '}
-                documentos
-              </div>
-            </div>
-          </section>
+          <CopilotPanel
+            userId={user.userId}
+            documents={documents}
+            onOpenDocument={openDocument}
+          />
         ) : null}
 
         {activeView === 'telemetry' ? (
-          <section
-            aria-labelledby="telemetry-workspace-heading"
-            className="rounded-xl border border-border-subtle bg-surface p-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-status-ok/30 bg-status-ok/10">
-                  <Activity className="h-5 w-5 text-status-ok" aria-hidden="true" />
-                </div>
-                <div>
-                  <h1
-                    id="telemetry-workspace-heading"
-                    className="text-base font-semibold text-slate-50"
-                  >
-                    Telemetría AWS y Costos FinOps
-                  </h1>
-                  <p className="mt-1 text-sm text-slate-400">
-                    Panel preparado para el{' '}
-                    <span className="font-medium text-slate-200">Lote 3C</span> (
-                    <code className="font-mono text-xs text-accent-cyan">AwsTelemetryView</code>
-                    ): métricas de Model Routing (Nova Lite vs. Nova Pro), latencias y ahorro SHA-256.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-border-strong bg-surface-elevated px-3.5 py-2 text-xs text-slate-300">
-                Eventos reales sincronizados:{' '}
-                <span className="font-mono font-semibold tabular-nums text-status-ok">
-                  {telemetryMetrics.length}
-                </span>{' '}
-                en <code className="font-mono text-xs text-slate-200">TelemetryMetric</code>
-              </div>
-            </div>
-          </section>
+          <AwsTelemetryView
+            telemetryMetrics={telemetryMetrics}
+            documents={documents}
+            isLoading={isLoading}
+            isSynced={isSynced}
+          />
         ) : null}
       </main>
+
+      <DocumentDetailDrawer
+        document={selectedDocument}
+        documents={documents}
+        findings={findings}
+        role={user.role}
+        onClose={closeDocument}
+        onOpenDocument={openDocument}
+      />
     </div>
   );
 }
@@ -246,7 +171,7 @@ function AuthenticatedWorkspace({
  * Raíz de la aplicación con guard de autenticación Cognito y consola en vivo AppSync.
  */
 export function App(): ReactElement {
-  const { status, user, isFinanceApprover, signOutUser } = useAuth();
+  const { status, user, signOutUser } = useAuth();
 
   if (status === 'loading') {
     return (
@@ -271,11 +196,5 @@ export function App(): ReactElement {
     return <LoginView />;
   }
 
-  return (
-    <AuthenticatedWorkspace
-      user={user}
-      isFinanceApprover={isFinanceApprover}
-      signOutUser={signOutUser}
-    />
-  );
+  return <AuthenticatedWorkspace user={user} signOutUser={signOutUser} />;
 }
