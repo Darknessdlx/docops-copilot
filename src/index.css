@@ -33,6 +33,16 @@
     background-color: var(--color-canvas);
   }
 
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    @apply outline-none ring-2 ring-accent-cyan/70 ring-offset-2 ring-offset-canvas;
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -50,5 +60,62 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background-color: #3b4b6b;
+  }
+}
+
+@keyframes pipeline-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.25);
+  }
+}
+
+@layer components {
+  .finops-card {
+    @apply rounded-xl border border-border-subtle bg-surface shadow-sm shadow-black/20;
+  }
+
+  .finops-card-elevated {
+    @apply rounded-xl border border-border-strong bg-surface-elevated shadow-md shadow-black/30;
+  }
+
+  .badge-ok {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-status-ok/30 bg-status-ok/10 px-2.5 py-0.5 text-xs font-medium text-status-ok;
+  }
+
+  .badge-warn {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-status-warn/30 bg-status-warn/10 px-2.5 py-0.5 text-xs font-medium text-status-warn;
+  }
+
+  .badge-critical {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-status-critical/30 bg-status-critical/10 px-2.5 py-0.5 text-xs font-medium text-status-critical;
+  }
+
+  .badge-cyan {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-cyan/30 bg-accent-cyan/10 px-2.5 py-0.5 text-xs font-medium text-accent-cyan;
+  }
+
+  .badge-indigo {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-indigo/30 bg-accent-indigo/10 px-2.5 py-0.5 text-xs font-medium text-accent-indigo;
+  }
+
+  .badge-neutral {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-2.5 py-0.5 text-xs font-medium text-slate-300;
+  }
+
+  .pipeline-dot-active {
+    animation: pipeline-pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    box-shadow: 0 0 0 3px rgb(56 189 248 / 0.22);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pipeline-dot-active {
+      animation: none;
+    }
   }
 }
