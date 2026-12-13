@@ -151,8 +151,8 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Publicar la aplicación en producción sobre **AWS Amplify Hosting** conectado a GitHub, verificar el funcionamiento público de extremo a extremo y completar todos los entregables del hackathon.
 
 ### Tareas de implementación
-- [ ] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`npm`** exclusivamente (`npm ci` respetando `package-lock.json` y `overrides` de `package.json`, `npx ampx pipeline-deploy`, `npm run build`, artefactos en `dist/`).
-- [ ] **4.2 Auditoría de seguridad y limpieza Git:**
+- [x] **4.1 Archivo de build CI/CD (`amplify.yml`):** Configurar pipeline oficial Amplify Gen 2 usando **`npm`** exclusivamente (`npm ci` respetando `package-lock.json` y `overrides` de `package.json`, `npx ampx pipeline-deploy`, `npm run build`, artefactos en `dist/`).
+- [x] **4.2 Auditoría de seguridad y limpieza Git:**
   - Revisar `git status` y `git diff` para confirmar cero secretos, cero `.env.local`, cero `amplify_outputs.json` con datos indeseados y cero código muerto.
   - Correr `npm run test` y `npm run build`.
 - [ ] **4.3 Publicación en GitHub + Amplify Hosting (con guía en `docs/AWS_SETUP.md`):**

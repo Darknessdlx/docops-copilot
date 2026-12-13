@@ -176,23 +176,65 @@ Abre la URL local (`http://localhost:5173`) y prueba ambos roles (`OPERATOR` y `
 
 ## Durante el Bloque 4 — Despliegue Productivo en AWS Amplify Hosting
 
-1. **Sube tu código a GitHub:** confirma antes con `git status` que `.env.local`, `amplify_outputs.json` y `pnpm-lock.yaml` **no** estén incluidos, y que `package-lock.json` **sí** esté versionado para que Amplify Hosting reproduzca la instalación con `npm ci` y `npx ampx pipeline-deploy`.
-2. **Conecta el repo en AWS Amplify Hosting (`us-east-1`):**
+1. **Pre-check Git y `amplify.yml`:**
+   - Confirma con `git status` que `.env.local`, `.env.prod.local`, `amplify_outputs.json`, `amplify_outputs.prod.json`, `.npm/` y `pnpm-lock.yaml` **no** estén incluidos en el commit, y que tanto `package-lock.json` como `amplify.yml` **sí** estén versionados para que Amplify Hosting reproduzca la instalación con `npm ci` y `npx ampx pipeline-deploy`.
+   - En la consola de **AWS Amplify Hosting** → **Hosting** → **Build settings**, verifica que la imagen de compilación sea **Amazon Linux:2023** (Node 22 se instala y activa automáticamente vía `nvm` dentro de `amplify.yml`) y que no exista una copia manual antigua en consola que sobrescriba el `amplify.yml` del repositorio.
+
+2. **Conecta el repositorio en AWS Amplify Hosting (`us-east-1`):**
    - Consola AWS → **AWS Amplify** (asegúrate de estar en región **N. Virginia `us-east-1`**) → **Create new app** → **GitHub** → selecciona tu repositorio y rama principal (`main`).
-3. **Configura el IAM Service Role para Amplify Gen 2:**
-   - En la configuración de la app de Amplify → **App settings** → **IAM roles**, verifica o crea un **Compute/SSR & Backend deploy role** con permisos suficientes para que Amplify Gen 2 despliegue CloudFormation, Cognito, S3, AppSync, DynamoDB, Lambda, EventBridge, Textract, Bedrock y SNS.
-4. **Agrega las Environment Variables en la consola de Amplify Hosting:**
-   - Ve a **Hosting** → **Environment variables** → **Manage variables** y agrega:
-     - `VITE_DEMO_OPERATOR_EMAIL`
-     - `VITE_DEMO_OPERATOR_PASSWORD`
-     - `VITE_DEMO_FINANCE_EMAIL`
-     - `VITE_DEMO_FINANCE_PASSWORD`
-     - `ALERT_EMAIL`
-     - *(Opcional si cambias de modelo)* `BEDROCK_FAST_MODEL_ID` y `BEDROCK_REASONING_MODEL_ID`
-5. **Dispara el build productivo (Redeploy)** y espera a que `backend` + `frontend` queden en verde.
-6. **Siembra los usuarios demo en el User Pool de producción:**
-   - Descarga temporalmente el `amplify_outputs.json` del branch de producción desde la consola de Amplify (pestaña **Deployed backend resources** → **Download amplify_outputs.json**) a un archivo temporal o reemplaza el local por un momento, ejecuta `npm run seed:demo-users` con `AWS_PROFILE=docops-dev`, y recuerda **no hacer commit** de `amplify_outputs.json`.
-   - Confirma el correo de suscripción SNS del topic de producción.
+   - Las variables de sistema `$AWS_BRANCH` y `$AWS_APP_ID` las inyecta automáticamente Amplify Hosting al ejecutar `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID`.
+
+3. **Configura el IAM Service Role de Amplify Hosting para Gen 2 + CDK (`docops-alerts` y `docops-events`):**
+   - Esta aplicación es una **SPA estática en `dist/`** (Vite + React): **no** requiere SSR Compute Role; únicamente requiere el **Service role** en **App settings** → **IAM roles**.
+   - **Entidad de confianza (Trust policy):** `amplify.amazonaws.com` (y `amplify.us-east-1.amazonaws.com`).
+   - **Política administrada AWS obligatoria:** **`AmplifyBackendDeployFullAccess`** (`arn:aws:iam::aws:policy/service-role/AmplifyBackendDeployFullAccess`).
+   - > **Advertencia importante:** No dependas únicamente de la política legacy `AdministratorAccess-Amplify` (Gen 1), porque **no** incluye `ssm:GetParameter` sobre `/cdk-bootstrap/*` requerido por `npx ampx pipeline-deploy`.
+   - **Cómo despliega los stacks custom (`CDKToolkit` en `us-east-1`):** `AmplifyBackendDeployFullAccess` otorga `sts:AssumeRole` sobre los 4 roles de bootstrap (`cdk-*-deploy-role-*`, `cdk-*-file-publishing-role-*`, `cdk-*-image-publishing-role-*` y `cdk-*-lookup-role-*`), y CloudFormation provisiona los 5 stacks (`auth`, `docops-alerts`, `storage`, `data`, `docops-events`) usando el rol de ejecución `cdk-hnb659fds-cfn-exec-role-<ACCOUNT_ID>-us-east-1`.
+   - **Permisos efectivos requeridos por los stacks CDK custom y las Lambdas:**
+
+   | Stack / Componente | Acciones IAM ejercidas durante `pipeline-deploy` (vía `CDKToolkit`) | Propósito |
+   | :--- | :--- | :--- |
+   | **`docops-alerts`** (SNS) | `sns:CreateTopic`, `sns:DeleteTopic`, `sns:GetTopicAttributes`, `sns:SetTopicAttributes`, `sns:TagResource`, `sns:UntagResource`, `sns:Subscribe`, `sns:Unsubscribe`, `sns:GetSubscriptionAttributes` | Topic `DocOpsAlertsTopic` y suscripción Email (`ALERT_EMAIL`). |
+   | **`docops-events`** (EventBridge) + **`storage`** | `events:PutRule`, `events:DeleteRule`, `events:DescribeRule`, `events:PutTargets`, `events:RemoveTargets`, `events:ListTargetsByRule`, `lambda:AddPermission`, `lambda:RemovePermission`, `s3:PutBucketNotification` | Notificación EventBridge en S3 (`documents/`) y regla `DocOpsS3UploadRule` → `process-document`. |
+   | **`data`** (Políticas runtime vía `iam:PutRolePolicy`) | `s3:GetObject`, `textract:AnalyzeExpense`, `textract:DetectDocumentText`, `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`, `sns:Publish` | Permisos de mínimo privilegio asignados a las Lambdas desplegadas. |
+
+   *(Nota: si usas un Permission Boundary o rol personalizado en lugar de `CDKToolkit` estándar, el rol ejecutor de CloudFormation debe incluir explícitamente todas las acciones de la tabla anterior además de Cognito, AppSync, DynamoDB, S3, Lambda, IAM y CloudWatch Logs.)*
+
+4. **Configura las Environment Variables en Amplify Hosting (`Hosting` → `Environment variables` → `Manage variables`):**
+
+   | Variable | Requerida en prod | Fase que la consume | Descripción |
+   | :--- | :---: | :--- | :--- |
+   | `VITE_DEMO_OPERATOR_EMAIL` | Sí (para demo UI) | Frontend (`vite build`) | Email de la cuenta demo `OPERATOR` en Cognito prod (renderiza botón en `LoginView`). |
+   | `VITE_DEMO_OPERATOR_PASSWORD` | Sí (para demo UI) | Frontend (`vite build`) | Contraseña de la cuenta demo `OPERATOR`. |
+   | `VITE_DEMO_FINANCE_EMAIL` | Sí (para demo UI) | Frontend (`vite build`) | Email de la cuenta demo `FINANCE_APPROVER` en Cognito prod. |
+   | `VITE_DEMO_FINANCE_PASSWORD` | Sí (para demo UI) | Frontend (`vite build`) | Contraseña de la cuenta demo `FINANCE_APPROVER`. |
+   | `ALERT_EMAIL` | Recomendada | Backend (`ampx pipeline-deploy`) | Correo suscrito automáticamente al topic SNS `DocOpsAlertsTopic` de producción. |
+   | `BEDROCK_FAST_MODEL_ID` | Opcional | Backend (`process-document`) | Override del modelo rápido (default: `us.amazon.nova-lite-v1:0`). |
+   | `BEDROCK_REASONING_MODEL_ID` | Opcional | Backend (`process-document`, `copilot-chat`) | Override del modelo de razonamiento (default: `us.amazon.nova-pro-v1:0`). |
+
+5. **Ejecuta el despliegue productivo (`Redeploy this version`):**
+   - Si agregaste o modificaste variables después de conectar el repositorio, haz clic en **Redeploy this version** en la rama principal para que `ampx pipeline-deploy` (backend) y `vite build` (frontend) tomen todas las variables y generen el `amplify_outputs.json` productivo.
+
+6. **Siembra los usuarios demo en el User Pool de producción (sin tocar `amplify_outputs.json` del sandbox):**
+   - **Opción A — Directa por User Pool ID (recomendada):** obtén el `user_pool_id` en la consola de Amplify (**Deployed backend resources** → **Auth** / `amplify_outputs.json` de la rama) y ejecuta en PowerShell 5.1:
+     ```powershell
+     $env:AWS_PROFILE = "docops-dev"
+     $env:AWS_REGION = "us-east-1"
+     $env:COGNITO_USER_POOL_ID = "us-east-1_<PROD_POOL_ID>"
+     npm run seed:demo-users
+     Remove-Item Env:COGNITO_USER_POOL_ID -ErrorAction SilentlyContinue
+     ```
+     *(Alternativa directa con Node sin modificar variables de sesión: `node scripts/seed-demo-users.mjs --user-pool-id "us-east-1_<PROD_POOL_ID>" --region us-east-1 --profile docops-dev`.)*
+   - **Opción B — Con archivo temporal `amplify_outputs.prod.json` (ignorado por `.gitignore`):**
+     ```powershell
+     $env:AWS_PROFILE = "docops-dev"
+     node scripts/seed-demo-users.mjs --outputs amplify_outputs.prod.json
+     Remove-Item amplify_outputs.prod.json -ErrorAction SilentlyContinue
+     ```
+   - *(Si en producción usas credenciales demo distintas a las del sandbox, crea temporalmente `.env.prod.local` —también ignorado en `.gitignore`— y pásalo con `--env .env.prod.local`.)*
+
+7. **Confirma la suscripción SNS de producción:**
+   - El despliegue productivo crea su propio `DocOpsAlertsTopic` independiente del sandbox: abre el correo enviado a `ALERT_EMAIL` por **AWS Notifications** y haz clic en **Confirm subscription**.
 
 ---
 

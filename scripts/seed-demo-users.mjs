@@ -9,13 +9,14 @@ import {
   AdminUpdateUserAttributesCommand,
   CognitoIdentityProviderClient,
 } from '@aws-sdk/client-cognito-identity-provider';
-
-const REQUIRED_ENV_KEYS = [
-  'VITE_DEMO_OPERATOR_EMAIL',
-  'VITE_DEMO_OPERATOR_PASSWORD',
-  'VITE_DEMO_FINANCE_EMAIL',
-  'VITE_DEMO_FINANCE_PASSWORD',
-];
+import {
+  DEFAULT_ENV_PATH,
+  parseCliFlags,
+  parseEnvFileContent,
+  resolveDemoAccountsFromEnv,
+  resolveSeedRuntimeOptions,
+  resolveTargetCognitoConfig,
+} from './seedDemoUsersConfig.mjs';
 
 function printHelp() {
   console.log(`Uso: node scripts/seed-demo-users.mjs [opciones]
@@ -23,75 +24,34 @@ function printHelp() {
 Siembra o actualiza las 2 cuentas demo RBAC (OPERATOR y FINANCE_APPROVER) en Amazon Cognito.
 
 Opciones:
-  --profile <nombre>   Perfil de AWS CLI (por defecto: AWS_PROFILE)
-  --outputs <ruta>     Ruta a amplify_outputs.json (por defecto: amplify_outputs.json)
-  --env <ruta>         Ruta al archivo de entorno (por defecto: .env.local)
+  --user-pool-id <id>  ID del User Pool objetivo (default: COGNITO_USER_POOL_ID; omite leer amplify_outputs.json)
+  --region <region>    Region AWS de Cognito (default: AWS_REGION, region del User Pool o us-east-1)
+  --outputs <ruta>     Ruta a amplify_outputs*.json (default: AMPLIFY_OUTPUTS_PATH o amplify_outputs.json)
+  --env <ruta>         Ruta al archivo de entorno (default: SEED_ENV_FILE o .env.local)
+  --profile <nombre>   Perfil de AWS CLI (default: AWS_PROFILE)
   --help, -h           Muestra esta ayuda y termina
 
-Variables de entorno requeridas (en entorno o archivo .env.local):
+Variables de entorno requeridas (en entorno o archivo .env):
   VITE_DEMO_OPERATOR_EMAIL
   VITE_DEMO_OPERATOR_PASSWORD
   VITE_DEMO_FINANCE_EMAIL
   VITE_DEMO_FINANCE_PASSWORD
+
+Variables opcionales de destino:
+  COGNITO_USER_POOL_ID   Apunta directo al User Pool de produccion sin tocar amplify_outputs.json
+  AWS_REGION             Region AWS de respaldo
+  AMPLIFY_OUTPUTS_PATH   Ruta alterna a amplify_outputs.prod.json
+  SEED_ENV_FILE          Ruta alterna a .env.prod.local
+  AWS_PROFILE            Perfil AWS CLI (ej. docops-dev)
+
+Ejemplos en Windows PowerShell 5.1 (produccion sin tocar amplify_outputs.json):
+  $env:AWS_PROFILE = "docops-dev"
+  $env:COGNITO_USER_POOL_ID = "us-east-1_<PROD_POOL_ID>"
+  npm run seed:demo-users
+
+  node scripts/seed-demo-users.mjs --user-pool-id "us-east-1_<PROD_POOL_ID>" --region us-east-1 --profile docops-dev
+  node scripts/seed-demo-users.mjs --outputs amplify_outputs.prod.json --profile docops-dev
 `);
-}
-
-function parseCliArgs(argv) {
-  const options = {
-    profile: process.env.AWS_PROFILE?.trim() || undefined,
-    outputs: 'amplify_outputs.json',
-    env: '.env.local',
-    help: false,
-  };
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-
-    if (arg === '--help' || arg === '-h') {
-      options.help = true;
-      continue;
-    }
-
-    const readFlagValue = (flagName) => {
-      if (arg.includes('=')) {
-        const idx = arg.indexOf('=');
-        const value = arg.slice(idx + 1).trim();
-        if (!value) {
-          throw new Error(`La opcion ${flagName} requiere un valor no vacio.`);
-        }
-        return value;
-      }
-      const nextValue = argv[i + 1];
-      if (!nextValue || nextValue.startsWith('--')) {
-        throw new Error(`La opcion ${flagName} requiere un valor.`);
-      }
-      i += 1;
-      return nextValue.trim();
-    };
-
-    if (arg === '--profile' || arg.startsWith('--profile=')) {
-      options.profile = readFlagValue('--profile');
-    } else if (arg === '--outputs' || arg.startsWith('--outputs=')) {
-      options.outputs = readFlagValue('--outputs');
-    } else if (arg === '--env' || arg.startsWith('--env=')) {
-      options.env = readFlagValue('--env');
-    } else {
-      throw new Error(`Argumento desconocido: ${arg}. Usa --help para ver opciones.`);
-    }
-  }
-
-  return options;
-}
-
-function stripSurroundingQuotes(rawValue) {
-  if (rawValue.length >= 2) {
-    const first = rawValue[0];
-    const last = rawValue[rawValue.length - 1];
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return rawValue.slice(1, -1);
-    }
-  }
-  return rawValue;
 }
 
 function loadEnvFileIfExists(envFilePath) {
@@ -100,108 +60,35 @@ function loadEnvFileIfExists(envFilePath) {
   }
 
   const content = fs.readFileSync(envFilePath, 'utf8');
-  const lines = content.split(/\r?\n/);
+  const parsed = parseEnvFileContent(content);
 
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-      continue;
+  for (const [key, value] of Object.entries(parsed)) {
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
     }
-
-    const withoutExport = trimmed.startsWith('export ')
-      ? trimmed.slice('export '.length).trim()
-      : trimmed;
-
-    const eqIndex = withoutExport.indexOf('=');
-    if (eqIndex <= 0) {
-      continue;
-    }
-
-    const key = withoutExport.slice(0, eqIndex).trim();
-    if (!key) {
-      continue;
-    }
-
-    if (process.env[key] !== undefined) {
-      continue;
-    }
-
-    const rawValue = withoutExport.slice(eqIndex + 1).trim();
-    process.env[key] = stripSurroundingQuotes(rawValue);
   }
 
   return true;
 }
 
-function readAmplifyAuthConfig(outputsPath) {
+function readAmplifyOutputsJson(outputsPath, outputsExplicit) {
   if (!fs.existsSync(outputsPath)) {
+    if (outputsExplicit) {
+      throw new Error(
+        `No se encontro el archivo de salidas '${outputsPath}'. Verifica la ruta o pasa '--user-pool-id <ID>' / 'COGNITO_USER_POOL_ID' para apuntar directo a Cognito.`,
+      );
+    }
     throw new Error(
-      `No se encontro '${outputsPath}'. Ejecuta primero 'npx ampx sandbox --profile docops-dev' en tu terminal antes de sembrar usuarios demo.`,
+      `No se encontro '${outputsPath}'. Ejecuta 'npx ampx sandbox --profile docops-dev' para sandbox local, o pasa '--user-pool-id <ID>' / 'COGNITO_USER_POOL_ID' / '--outputs amplify_outputs.prod.json' para produccion.`,
     );
   }
 
-  let parsed;
   try {
-    parsed = JSON.parse(fs.readFileSync(outputsPath, 'utf8'));
+    return JSON.parse(fs.readFileSync(outputsPath, 'utf8'));
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`No se pudo parsear '${outputsPath}' como JSON valido: ${detail}`);
   }
-
-  const userPoolId =
-    typeof parsed?.auth?.user_pool_id === 'string' ? parsed.auth.user_pool_id.trim() : '';
-  if (!userPoolId) {
-    throw new Error(
-      `El archivo '${outputsPath}' no contiene 'auth.user_pool_id'. Verifica que el despliegue de Amplify Gen 2 haya finalizado correctamente.`,
-    );
-  }
-
-  const region =
-    (typeof parsed?.auth?.aws_region === 'string' && parsed.auth.aws_region.trim()) ||
-    process.env.AWS_REGION?.trim() ||
-    'us-east-1';
-
-  return { userPoolId, region };
-}
-
-function validateRequiredDemoEnv() {
-  const missing = [];
-  for (const key of REQUIRED_ENV_KEYS) {
-    const val = process.env[key];
-    if (typeof val !== 'string' || val.trim().length === 0) {
-      missing.push(key);
-    }
-  }
-
-  if (missing.length > 0) {
-    throw new Error(
-      `Faltan variables de entorno requeridas o estan vacias: ${missing.join(', ')}. Configuralas en '.env.local' (basado en '.env.example') o en tu shell.`,
-    );
-  }
-
-  const operatorEmail = process.env.VITE_DEMO_OPERATOR_EMAIL.trim();
-  const operatorPassword = process.env.VITE_DEMO_OPERATOR_PASSWORD;
-  const financeEmail = process.env.VITE_DEMO_FINANCE_EMAIL.trim();
-  const financePassword = process.env.VITE_DEMO_FINANCE_PASSWORD;
-
-  if (operatorEmail.toLowerCase() === financeEmail.toLowerCase()) {
-    throw new Error(
-      'VITE_DEMO_OPERATOR_EMAIL y VITE_DEMO_FINANCE_EMAIL deben corresponder a correos distintos para validar RBAC.',
-    );
-  }
-
-  return [
-    {
-      groupName: 'OPERATOR',
-      email: operatorEmail,
-      password: operatorPassword,
-    },
-    {
-      groupName: 'FINANCE_APPROVER',
-      email: financeEmail,
-      password: financePassword,
-    },
-  ];
 }
 
 function isUserNotFoundError(error) {
@@ -276,25 +163,40 @@ async function ensureDemoUser(client, userPoolId, account) {
 }
 
 async function main() {
-  const options = parseCliArgs(process.argv.slice(2));
-  if (options.help) {
+  const cliFlags = parseCliFlags(process.argv.slice(2));
+  if (cliFlags.help) {
     printHelp();
     return;
   }
 
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const repoRoot = path.resolve(scriptDir, '..');
-  const envPath = path.resolve(process.cwd(), options.env);
-  const outputsPath = path.resolve(process.cwd(), options.outputs);
+
+  const explicitEnvSetting = cliFlags.env || process.env.SEED_ENV_FILE?.trim() || undefined;
+  const requestedEnvFile = explicitEnvSetting || DEFAULT_ENV_PATH;
+  const envPath = path.resolve(process.cwd(), requestedEnvFile);
 
   const envLoaded = loadEnvFileIfExists(envPath);
-  if (!envLoaded && options.env === '.env.local') {
-    const fallbackEnvPath = path.join(repoRoot, '.env.local');
+  if (explicitEnvSetting && !envLoaded) {
+    throw new Error(`No se encontro el archivo de entorno especificado '${envPath}'.`);
+  }
+  if (!envLoaded && !explicitEnvSetting && requestedEnvFile === DEFAULT_ENV_PATH) {
+    const fallbackEnvPath = path.join(repoRoot, DEFAULT_ENV_PATH);
     loadEnvFileIfExists(fallbackEnvPath);
   }
 
-  const { userPoolId, region } = readAmplifyAuthConfig(outputsPath);
-  const accounts = validateRequiredDemoEnv();
+  const options = resolveSeedRuntimeOptions(cliFlags, process.env);
+  const outputsPath = path.resolve(process.cwd(), options.outputs);
+  const outputsJson = options.userPoolId
+    ? undefined
+    : readAmplifyOutputsJson(outputsPath, options.outputsExplicit);
+
+  const { userPoolId, region, source } = resolveTargetCognitoConfig({
+    options,
+    outputsJson,
+    resolvedOutputsPath: outputsPath,
+  });
+  const accounts = resolveDemoAccountsFromEnv(process.env);
 
   const client = new CognitoIdentityProviderClient({
     region,
@@ -311,13 +213,12 @@ async function main() {
     console.log('Resumen de siembra de cuentas demo Cognito:');
     console.log(`  userPoolId: ${userPoolId}`);
     console.log(`  region: ${region}`);
+    console.log(`  source: ${source}`);
     if (options.profile) {
       console.log(`  profile: ${options.profile}`);
     }
     for (const item of results) {
-      console.log(
-        `  [${item.status}] email=${item.email} | group=${item.group}`,
-      );
+      console.log(`  [${item.status}] email=${item.email} | group=${item.group}`);
     }
   } finally {
     client.destroy();
@@ -329,8 +230,7 @@ main().catch((error) => {
     typeof error === 'object' && error !== null && 'name' in error
       ? String(error.name)
       : 'Error';
-  const errMessage =
-    error instanceof Error ? error.message : String(error);
+  const errMessage = error instanceof Error ? error.message : String(error);
   console.error(`[ERROR] (${errName}) ${errMessage}`);
   process.exitCode = 1;
 });
