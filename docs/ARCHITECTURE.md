@@ -16,7 +16,7 @@
 | 6 | **Amazon Textract** | `AnalyzeExpense` para facturas (campos, montos, impuestos, partidas) y `DetectDocumentText` para contratos. | Uso AWS (35%), Innovación (cero alucinaciones aritméticas) |
 | 7 | **Amazon Bedrock** | `ConverseCommand` con *Model Routing*: **Amazon Nova Lite** (`us.amazon.nova-lite-v1:0`) para normalización rápida y **Amazon Nova Pro** (`us.amazon.nova-pro-v1:0`) para auditoría de riesgos, cruce Contrato vs. Factura, fallback PDF multipágina y Copiloto con citas. | Uso AWS (35%), Innovación (25%), Impacto (25%) |
 | 8 | **AWS AppSync** | API GraphQL tipada con suscripciones en tiempo real (`observeQuery`) y autorización combinada Cognito Groups + IAM (para Lambdas). | Uso AWS (35%), UX en vivo |
-| 9 | **Amazon DynamoDB** | Persistencia NoSQL (`Document`, `AuditFinding`, `AuditEvent`, `CopilotMessage`, `TelemetryMetric`) con GSIs `byFileHash` (dedup O(1)) y `byVendorNormalized` (cruce Contrato vs. Factura). | Uso AWS (35%), Rendimiento / Optimización |
+| 9 | **Amazon DynamoDB** | Persistencia NoSQL (`Document`, `AuditFinding`, `AuditEvent`, `CopilotMessage`, `TelemetryMetric`) con GSIs `listDocumentsByFileHash` (dedup O(1)), `listDocumentsByVendorNormalized` (cruce Contrato vs. Factura) y `listCopilotMessagesBySession` (historial de sesión ordenado por `createdAt`). | Uso AWS (35%), Rendimiento / Optimización |
 | 10 | **Amazon SNS** | Topic `DocOpsAlertsTopic` para alertas en tiempo real por correo electrónico ante sobrecobros, duplicados, riesgos críticos y decisiones de aprobación. | Uso AWS (35%), Impacto empresarial |
 | 11 | **Amazon CloudWatch** | Logs JSON estructurados y trazabilidad de latencia, tokens y errores por etapa del pipeline. | Uso AWS (35%), Mantenimiento / FinOps |
 
@@ -74,7 +74,7 @@ sequenceDiagram
     S3-->>EB: Object Created (bucket, key)
     EB->>L: Invoca process-document
     L->>S3: GetObject + cálculo SHA-256
-    L->>AS: Query Document byFileHash (estado="HASH_CHECKING")
+    L->>AS: Query Document listDocumentsByFileHash (estado="HASH_CHECKING")
     alt Hash ya existente en DynamoDB
         L->>AS: updateDocument(status="FLAGGED_DUPLICATE", cacheHit=true, estimatedAiCostUsd=0)
         L->>AS: createAuditFinding(DUPLICATE_INVOICE) + createTelemetryMetric(CACHE_DEDUP)
@@ -141,7 +141,7 @@ export const auth = defineAuth({
     postConfirmation,
   },
   access: (allow) => [
-    allow.resource(postConfirmation).to(['addUserToGroup']),
+    allow.resource(postConfirmation).to(['addUserToGroup', 'listGroupsForUser']),
   ],
 });
 ```
@@ -156,7 +156,7 @@ export const auth = defineAuth({
 | Ejecutar `decideDocumentApproval` | **No** | **Sí** | AppSync `@auth` (`allow.group('FINANCE_APPROVER')`) |
 | Eliminar documentos | **No** | **Sí** | AppSync `@auth` (`allow.group('FINANCE_APPROVER')`) |
 
-- **Trigger `post-confirmation`:** ubicado en `amplify/auth/post-confirmation/` con `resourceGroupName: 'auth'`. Añade automáticamente al grupo `OPERATOR` mediante `AdminAddUserToGroupCommand` (si no pertenece ya a otro grupo).
+- **Trigger `post-confirmation`:** ubicado en `amplify/auth/post-confirmation/` (`resource.ts` con `runtime: 22`, `timeoutSeconds: 15`, `memoryMB: 256`, `resourceGroupName: 'auth'`, logging JSON nivel `info` y retención de `2 weeks`). En `handler.ts`, valida que `event.triggerSource === 'PostConfirmation_ConfirmSignUp'`, consulta los grupos actuales del usuario con `AdminListGroupsForUserCommand` y solo asigna al grupo `OPERATOR` mediante `AdminAddUserToGroupCommand` si aún no pertenece a ningún grupo (emitiendo logs JSON estructurados hacia CloudWatch).
 - **Cuentas demo:** se crean fuera del repositorio con `scripts/seed-demo-users.mjs` y se exponen al frontend únicamente mediante variables `VITE_DEMO_*` en `.env.local` / Amplify Hosting.
 
 ---
@@ -171,12 +171,14 @@ export const storage = defineStorage({
   name: 'docopsDocuments',
   access: (allow) => ({
     'documents/*': [
-      allow.groups(['OPERATOR', 'FINANCE_APPROVER']).to(['read', 'write']),
-      allow.group('FINANCE_APPROVER').to(['delete']),
+      allow.groups(['OPERATOR']).to(['read', 'write']),
+      allow.groups(['FINANCE_APPROVER']).to(['read', 'write', 'delete']),
     ],
   }),
 });
 ```
+
+> **Nota sobre reglas disjuntas en Storage:** `StorageAccessBuilder` en `@aws-amplify/backend` no expone `allow.group(...)` y rechaza reglas superpuestas para un mismo grupo en el mismo prefijo; por ello se definen dos reglas disjuntas (`OPERATOR` con `read`/`write` y `FINANCE_APPROVER` con `read`/`write`/`delete`) y se omite `triggers` en `defineStorage` para mantener el DAG libre de ciclos.
 
 - **Convención obligatoria de llave S3:**
   `documents/{documentId}/{sanitizedFileName}`
@@ -196,6 +198,33 @@ import { approvalAction } from '../functions/approval-action/resource';
 
 const schema = a
   .schema({
+    ApprovalDecision: a.enum(['APPROVED', 'REJECTED']),
+
+    CopilotCitation: a.customType({
+      documentId: a.id().required(),
+      title: a.string().required(),
+      excerpt: a.string().required(),
+    }),
+
+    CopilotResponse: a.customType({
+      answer: a.string().required(),
+      citations: a.ref('CopilotCitation').array(),
+      modelUsed: a.string().required(),
+      latencyMs: a.integer().required(),
+      inputTokens: a.integer(),
+      outputTokens: a.integer(),
+      messageId: a.id(),
+    }),
+
+    ApprovalResponse: a.customType({
+      documentId: a.id().required(),
+      status: a.ref('ApprovalDecision').required(),
+      reviewedByEmail: a.string().required(),
+      reviewComment: a.string().required(),
+      reviewedAt: a.datetime().required(),
+      auditEventId: a.id(),
+    }),
+
     Document: a
       .model({
         title: a.string().required(),
@@ -248,8 +277,8 @@ const schema = a
         index('vendorNormalized').queryField('listDocumentsByVendorNormalized'),
       ])
       .authorization((allow) => [
-        allow.groups(['OPERATOR', 'FINANCE_APPROVER']).to(['create', 'read', 'update']),
-        allow.group('FINANCE_APPROVER').to(['delete']),
+        allow.group('OPERATOR').to(['create', 'read', 'update']),
+        allow.group('FINANCE_APPROVER').to(['create', 'read', 'update', 'delete']),
       ]),
 
     AuditFinding: a
@@ -298,7 +327,13 @@ const schema = a
         modelUsed: a.string(),
         latencyMs: a.integer(),
         tokensUsed: a.integer(),
+        createdAt: a.datetime(),
       })
+      .secondaryIndexes((index) => [
+        index('sessionId')
+          .sortKeys(['createdAt'])
+          .queryField('listCopilotMessagesBySession'),
+      ])
       .authorization((allow) => [
         allow.owner(),
         allow.groups(['OPERATOR', 'FINANCE_APPROVER']).to(['create', 'read']),
@@ -325,7 +360,7 @@ const schema = a
         question: a.string().required(),
         focusDocumentId: a.string(),
       })
-      .returns(a.json())
+      .returns(a.ref('CopilotResponse'))
       .authorization((allow) => [allow.groups(['OPERATOR', 'FINANCE_APPROVER'])])
       .handler(a.handler.function(copilotChat)),
 
@@ -333,10 +368,10 @@ const schema = a
       .mutation()
       .arguments({
         documentId: a.id().required(),
-        decision: a.enum(['APPROVED', 'REJECTED']),
+        decision: a.ref('ApprovalDecision').required(),
         comment: a.string().required(),
       })
-      .returns(a.json())
+      .returns(a.ref('ApprovalResponse'))
       .authorization((allow) => [allow.group('FINANCE_APPROVER')])
       .handler(a.handler.function(approvalAction)),
   })
@@ -362,12 +397,16 @@ export const data = defineData({
 
 ### 4.4 Especificación de las 4 AWS Lambdas
 
-| Función | Ubicación | `resourceGroupName` | Timeout / Memoria | Responsabilidad principal |
-| :--- | :--- | :---: | :---: | :--- |
-| `post-confirmation` | `amplify/auth/post-confirmation/` | `'auth'` | `15 s` / `256 MB` | Agrega nuevos usuarios registrados al grupo Cognito `OPERATOR`. |
-| `process-document` | `amplify/functions/process-document/` | `'data'` | `120 s` / `512 MB` | Pipeline completo: S3 → SHA-256 → Dedup → Textract / Fallback PDF → Bedrock Model Routing + Cruce Contrato vs. Factura → AppSync + SNS + CloudWatch. |
-| `copilot-chat` | `amplify/functions/copilot-chat/` | `'data'` | `60 s` / `512 MB` | Recupera documentos/contratos/hallazgos de AppSync/DDB, ejecuta `ConverseCommand` en Bedrock Nova Pro con grounding y citas clicables, guarda `CopilotMessage` y `TelemetryMetric`. |
-| `approval-action` | `amplify/functions/approval-action/` | `'data'` | `30 s` / `256 MB` | Verifica `FINANCE_APPROVER`, actualiza `Document`, registra `AuditEvent` inmutable y notifica vía SNS. |
+| Función | Ubicación | `resourceGroupName` | Runtime / Logs | Timeout / Memoria | Responsabilidad principal |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `post-confirmation` | `amplify/auth/post-confirmation/` | `'auth'` | Node 22 · JSON (`info`, `2 weeks`) | `15 s` / `256 MB` | Valida `PostConfirmation_ConfirmSignUp`, consulta grupos existentes (`AdminListGroupsForUserCommand`) y agrega nuevos usuarios al grupo `OPERATOR`. |
+| `process-document` | `amplify/functions/process-document/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `120 s` / `512 MB` | Pipeline completo: S3 → SHA-256 → Dedup → Textract / Fallback PDF → Bedrock Model Routing + Cruce Contrato vs. Factura → AppSync + SNS + CloudWatch. |
+| `copilot-chat` | `amplify/functions/copilot-chat/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `60 s` / `512 MB` | Recupera documentos/contratos/hallazgos de AppSync/DDB, ejecuta `ConverseCommand` en Bedrock Nova Pro con grounding y citas clicables, guarda `CopilotMessage` y `TelemetryMetric`. |
+| `approval-action` | `amplify/functions/approval-action/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `30 s` / `256 MB` | Verifica `FINANCE_APPROVER`, actualiza `Document`, registra `AuditEvent` inmutable y notifica vía SNS. |
+
+- **Configuración transversal (`Node 22` + CloudWatch JSON):** Todas las 4 funciones ejecutan sobre `runtime: 22` con `logging: { format: 'json', level: 'info', retention: '2 weeks' }` en sus respectivos `resource.ts`.
+- **Helper compartido (`amplify/functions/shared/runtimeConfig.ts`):** Centraliza las constantes por defecto (`DEFAULT_AWS_REGION = 'us-east-1'`, `DEFAULT_BEDROCK_FAST_MODEL_ID = 'us.amazon.nova-lite-v1:0'`, `DEFAULT_BEDROCK_REASONING_MODEL_ID = 'us.amazon.nova-pro-v1:0'`), los tipos `BedrockModelConfig` y `StructuredLogLevel`, la resolución de modelos `resolveBedrockModels()` desde `process.env` y el emisor JSON estructurado `logStructured()` consumido por `process-document`, `copilot-chat` y `approval-action` (`post-confirmation` mantiene un helper local homónimo para que `amplify/auth/` sea autocontenido).
+- **Estado actual (Lote 1B) vs. Bloque 2:** En el Bloque 1 las Lambdas bajo `amplify/functions/` operan como esqueletos tipados y verificables en compilación (`process-document` parsea/decodifica claves `documents/{documentId}/{fileName}` y registra eventos `SKELETON_EVENT_RECEIVED`/`IGNORED_S3_KEY`; `copilot-chat` valida argumentos; `approval-action` aplica el guard RBAC `FINANCE_APPROVER` en servidor). La lógica completa con AppSync IAM, Textract, Bedrock y SNS se implementa en el **Bloque 2**.
 
 #### Detalle del Pipeline en `process-document`
 1. **Parseo de evento EventBridge S3:** Lee `event.detail.bucket.name` y `decodeURIComponent(event.detail.object.key.replace(/\+/g, ' '))`. Ignora claves que no inicien con `documents/`. Extrae `documentId` del path.
@@ -465,7 +504,7 @@ const backend = defineBackend({
   approvalAction,
 });
 
-// 1. Stack dedicado de alertas SNS (sin dependencias circulares)
+// Stack dedicado de alertas SNS para mantener un DAG sin ciclos entre stacks.
 const alertsStack = backend.createStack('docops-alerts');
 const alertsTopic = new sns.Topic(alertsStack, 'DocOpsAlertsTopic', {
   displayName: 'DocOps Copilot Alertas Financieras y Contractuales',
@@ -476,15 +515,14 @@ if (alertEmail) {
   alertsTopic.addSubscription(new subscriptions.EmailSubscription(alertEmail));
 }
 
-// 2. Habilitar notificaciones EventBridge en el bucket S3 de Amplify Storage
-const cfnBucket = backend.storage.resources.cfnResources.cfnBucket;
-cfnBucket.notificationConfiguration = {
+// Habilitar EventBridge en S3 evita triggers directos en defineStorage que causarian ciclos con data.
+backend.storage.resources.cfnResources.cfnBucket.notificationConfiguration = {
   eventBridgeConfiguration: {
     eventBridgeEnabled: true,
   },
 };
 
-// 3. Variables de entorno y políticas IAM
+// Incluye foundation-model e inference-profile para soportar perfiles de inferencia cross-region de Nova.
 const bedrockPolicy = new PolicyStatement({
   actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
   resources: [
@@ -520,7 +558,7 @@ backend.copilotChat.resources.lambda.addToRolePolicy(bedrockPolicy);
 backend.approvalAction.resources.lambda.addToRolePolicy(snsPolicy);
 backend.approvalAction.addEnvironment('ALERT_TOPIC_ARN', alertsTopic.topicArn);
 
-// 4. Stack dedicado EventBridge (depende de storage + data, evitando ciclos)
+// Stack dedicado para la regla EventBridge S3 -> Lambda (depende de storage y data en un solo sentido).
 const eventsStack = backend.createStack('docops-events');
 new events.Rule(eventsStack, 'DocOpsS3UploadRule', {
   eventPattern: {

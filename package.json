@@ -9,8 +9,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc -b",
-    "build": "tsc -b && vite build",
+    "typecheck:app": "tsc -b",
+    "typecheck:backend": "tsc -p amplify/tsconfig.json --noEmit",
+    "typecheck": "npm run typecheck:app && npm run typecheck:backend",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },

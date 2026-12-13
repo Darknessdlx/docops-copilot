@@ -26,20 +26,22 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Dev / Vite / Tailwind v4 / Tests: `vite`, `@vitejs/plugin-react`, `tailwindcss` (v4), `@tailwindcss/vite`, `@types/react`, `@types/react-dom`, `typescript`, `vitest`, `tsx` (para scripts `.mjs`/`.ts`)
   - Backend Amplify Gen 2 / CDK / SDKs v3: `@aws-amplify/backend`, `@aws-amplify/backend-cli`, `@aws-amplify/backend-function`, `aws-cdk-lib`, `constructs`, `@aws-sdk/client-s3`, `@aws-sdk/client-textract`, `@aws-sdk/client-bedrock-runtime`, `@aws-sdk/client-sns`, `@aws-sdk/client-cognito-identity-provider`
 - [x] **1.4 Higiene de Git y entorno:** Crear `.gitignore` (excluyendo `node_modules`, `dist`, `.amplify`, `amplify_outputs.json`, `pnpm-lock.yaml`, `yarn.lock`, `.env`, `.env.local`, `.env.*.local`) y `.env.example` (únicamente placeholders vacíos para `VITE_DEMO_*` y `ALERT_EMAIL`). Asegurar que `package-lock.json` permanezca versionado en Git (no incluido en `.gitignore`).
-- [ ] **1.5 Implementar Auth (`amplify/auth/`):**
-  - `amplify/auth/resource.ts` (Cognito User Pool por email + grupos `OPERATOR` y `FINANCE_APPROVER` + trigger `postConfirmation`).
-  - `amplify/auth/post-confirmation/resource.ts` y `handler.ts` (`resourceGroupName: 'auth'`, asignación automática al grupo `OPERATOR`).
-- [ ] **1.6 Implementar Storage (`amplify/storage/resource.ts`):** Bucket `docopsDocuments` con permisos para `OPERATOR` y `FINANCE_APPROVER` bajo `documents/*`.
-- [ ] **1.7 Implementar Data (`amplify/data/resource.ts`):** Modelos `Document` (con GSIs `listDocumentsByFileHash` y `listDocumentsByVendorNormalized`), `AuditFinding`, `AuditEvent`, `CopilotMessage`, `TelemetryMetric`, y custom mutations `askCopilot` y `decideDocumentApproval`.
-- [ ] **1.8 Crear recursos y esqueletos iniciales de Lambdas (`amplify/functions/`):**
-  - `process-document/` (`resource.ts` + `handler.ts` inicial verificable)
-  - `copilot-chat/` (`resource.ts` + `handler.ts` inicial)
-  - `approval-action/` (`resource.ts` + `handler.ts` inicial)
-- [ ] **1.9 Ensamblar `amplify/backend.ts`:**
-  - Stack `docops-alerts` (SNS Topic `DocOpsAlertsTopic` + suscripción opcional `ALERT_EMAIL`).
+- [x] **1.5 Implementar Auth (`amplify/auth/`):**
+  - `amplify/auth/resource.ts` (Cognito User Pool por email + grupos `OPERATOR` y `FINANCE_APPROVER` + trigger `postConfirmation` con permisos `['addUserToGroup', 'listGroupsForUser']`).
+  - `amplify/auth/post-confirmation/resource.ts` y `handler.ts` (`runtime: 22`, `resourceGroupName: 'auth'`, logs JSON con retención `2 weeks`, validación `PostConfirmation_ConfirmSignUp` + `AdminListGroupsForUserCommand` antes de asignar `OPERATOR`).
+- [x] **1.6 Implementar Storage (`amplify/storage/resource.ts`):** Bucket `docopsDocuments` con reglas disjuntas `allow.groups(['OPERATOR']).to(['read', 'write'])` y `allow.groups(['FINANCE_APPROVER']).to(['read', 'write', 'delete'])` bajo `documents/*` (sin `triggers`).
+- [x] **1.7 Implementar Data (`amplify/data/resource.ts`):** Tipos/enum (`ApprovalDecision`, `CopilotCitation`, `CopilotResponse`, `ApprovalResponse`), modelos `Document` (GSIs `listDocumentsByFileHash` y `listDocumentsByVendorNormalized`), `AuditFinding`, `AuditEvent`, `CopilotMessage` (`createdAt` + GSI `listCopilotMessagesBySession`), `TelemetryMetric`, custom mutations tipadas `askCopilot` (`.returns(a.ref('CopilotResponse'))`) y `decideDocumentApproval` (`decision: a.ref('ApprovalDecision').required()`, `.returns(a.ref('ApprovalResponse'))`, `allow.group('FINANCE_APPROVER')`), y autorización `allow.resource(...)` para las 3 Lambdas.
+- [x] **1.8 Crear recursos, configuración compartida y esqueletos iniciales de Lambdas (`amplify/tsconfig.json`, `amplify/functions/`):**
+  - `amplify/tsconfig.json` (TypeScript estricto Node 22 con `verbatimModuleSyntax` y `erasableSyntaxOnly`) y `amplify/functions/shared/runtimeConfig.ts` (`resolveBedrockModels`, `logStructured`).
+  - `process-document/` (`resource.ts` `runtime: 22`, `logging: json` 2 semanas + `handler.ts` con parseo de eventos EventBridge S3).
+  - `copilot-chat/` (`resource.ts` `runtime: 22`, `logging: json` 2 semanas + `handler.ts` con validación de argumentos).
+  - `approval-action/` (`resource.ts` `runtime: 22`, `logging: json` 2 semanas + `handler.ts` con guard RBAC `FINANCE_APPROVER` en servidor).
+- [x] **1.9 Ensamblar `amplify/backend.ts`:**
+  - Stack `docops-alerts` (SNS Topic `DocOpsAlertsTopic` + suscripción opcional `ALERT_EMAIL`) y variable `ALERT_TOPIC_ARN` en `processDocument` y `approvalAction`.
   - Configuración `eventBridgeEnabled: true` en el bucket S3 de Amplify.
   - Políticas IAM exactas (S3 `GetObject`, Textract, Bedrock foundation-model + inference-profile, SNS `Publish`).
   - Stack `docops-events` con regla EventBridge (`aws.s3` / `Object Created` / prefijo `documents/` → `processDocument`).
+  - Scripts `typecheck:app`, `typecheck:backend`, `typecheck`, `build` y `test` verificados en `package.json`.
 - [x] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con `@import "tailwindcss";` y bloque `@theme` de Tailwind CSS v4 definiendo los tokens Dark Cloud/FinOps para validar `npm run build`.
 - [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `npx ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
 
