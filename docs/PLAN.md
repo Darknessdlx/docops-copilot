@@ -57,12 +57,13 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Implementar toda la lógica real de auditoría financiera/contractual en AWS Lambda (SHA-256, Textract, fallback PDF multimodal, Bedrock Model Routing, cruce Contrato vs. Factura, Copiloto con citas, Aprobación RBAC y SNS), junto con los scripts de datos demo y pruebas unitarias puras.
 
 ### Tareas de implementación
-- [ ] **2.1 Capa de dominio pura (`amplify/functions/shared/`):**
-  - `vendorNormalizer.ts`: normalización determinística de nombres de proveedores (`"CloudHosting LATAM S.A. de C.V."` → `"cloudhosting latam"`).
-  - `crossCheck.ts`: cálculo determinístico de sobrecobro (`invoice.totalAmount > contract.contractMonthlyCap`) y detección de discrepancias.
-  - `bedrockParser.ts`: parseo defensivo y validación de esquemas JSON devueltos por Bedrock (manejo de bloques markdown ````json`, clamping de `riskScore 0..100`, saneamiento de `severity` y `category`).
-  - `costCalculator.ts`: cálculo de `estimatedAiCostUsd` (tokens Nova Lite/Pro + tarifa referencial Textract) y `cacheSavedUsd`.
-  - `appsyncClient.ts`: factory del cliente GraphQL tipado con credenciales IAM de Lambda (`getAmplifyDataClientConfig(env)`).
+- [x] **2.1 Capa de dominio pura (`amplify/functions/shared/`):**
+  - `hashUtils.ts`: digest SHA-256 (`computeSha256Hex`), decodificación y validación segura de llaves S3 (`decodeS3ObjectKey`, `parseDocumentS3Key`).
+  - `vendorNormalizer.ts`: normalización determinística de nombres de proveedores (`"CloudHosting LATAM S.A. de C.V."` → `"cloudhosting latam"`) y comparación `areVendorsEquivalent`.
+  - `crossCheck.ts`: selección de contrato aplicable, validación fiscal y cálculo determinístico de sobrecobro (`invoice.totalAmount > contract.contractMonthlyCap`), detección de discrepancias y fusión con hallazgos LLM.
+  - `bedrockParser.ts`: parseo defensivo y validación de esquemas JSON devueltos por Bedrock (manejo de bloques markdown ````json`, clamping de `riskScore 0..100`, saneamiento de `severity`, `category`, divisas y citas).
+  - `costCalculator.ts`: cálculo de `estimatedAiCostUsd` (tokens Nova Lite/Pro + tarifa referencial Textract) y `cacheSavedUsd` (`0.012` USD `INVOICE` / `0.0035` USD `CONTRACT`).
+  - `appsyncClient.ts`: factory del cliente GraphQL IAM tipado con `import type { Schema }`, validación de entorno sin `$amplify/env/*` y caché singleton en invocaciones calientes.
 - [ ] **2.2 Implementar `amplify/functions/process-document/handler.ts` completo:**
   - Parseo de evento EventBridge S3 (`documents/{documentId}/{fileName}`).
   - Descarga S3 + cálculo SHA-256 (`node:crypto`) + actualización de estado `HASH_CHECKING`.
@@ -79,9 +80,9 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Validación de identidad y pertenencia al grupo `FINANCE_APPROVER` desde `event.identity`.
   - Validación de comentario obligatorio y actualización del `Document` (`APPROVED` o `REJECTED`, `reviewedByEmail`, `reviewComment`, `reviewedAt`).
   - Registro en `AuditEvent` y publicación de notificación en SNS (`DocOpsAlertsTopic`).
-- [ ] **2.5 Pruebas unitarias puras en Vitest (`tests/unit/`):**
-  - **Sin mocks de AWS SDK:** cubrir `vendorNormalizer`, `crossCheck`, `bedrockParser` y `costCalculator`.
-  - Agregar script `"test": "vitest run"` en `package.json`.
+- [x] **2.5 Pruebas unitarias puras en Vitest (`tests/unit/`):**
+  - **Sin mocks de AWS SDK:** suites puras para `hashUtils`, `vendorNormalizer`, `costCalculator`, `bedrockParser`, `crossCheck` y `appsyncClient` (`6` archivos / `62` pruebas en verde).
+  - Configuración Vitest 5 (`vitest.config.ts`) y TypeScript estricto para pruebas (`tsconfig.test.json`, `tsconfig.node.json` y script `typecheck:tests` integrado en `npm run typecheck` de `package.json`, junto con `"test": "vitest run"`).
 - [ ] **2.6 Scripts operativos (`scripts/`):**
   - `scripts/generate-demo-docs.mjs`: genera los 3 archivos PNG reales y nítidos en `public/demo-docs/` (`contrato-cloudhosting-latam.png`, `factura-cloudhosting-sobrecobro.png`, `factura-cloudhosting-duplicada.png`).
   - `scripts/seed-demo-users.mjs`: lee `amplify_outputs.json` y variables de entorno (o argumentos CLI, nunca hardcodeadas) para crear/actualizar las 2 cuentas demo en Cognito (`OPERATOR` y `FINANCE_APPROVER`).

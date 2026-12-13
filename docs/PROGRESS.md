@@ -10,8 +10,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 1 completado (puntos 1.1–1.11); siguiente: Bloque 2 (Pipeline IA Serverless + Lambdas + Pruebas Puras)** |
-| **Estado actual** | Bloque 1 completado en `us-east-1` (Lotes 1A, 1B y 1C): CDK Bootstrap (`CDKToolkit`), sandbox Amplify Gen 2 desplegado en `414.343s`, `amplify_outputs.json` generado, 11/11 verificaciones AWS OK, suscripción SNS confirmada y smoke test real `S3 → EventBridge → process-document → CloudWatch` validado; listo para iniciar el **Bloque 2** |
+| **Bloque activo** | **Bloque 2 en progreso — Lote 2A (puntos 2.1 y 2.5) completado; siguiente: Lote 2B (punto 2.2: `process-document/handler.ts`)** |
+| **Estado actual** | Bloque 1 desplegado en `us-east-1` y **Bloque 2 Lote 2A** completado el 2026-12-12: capa pura compartida en `amplify/functions/shared/` (`6` módulos nuevos + `runtimeConfig.ts`), configuración Vitest 5 + TypeScript estricto para tests y `6` suites unitarias puras (`62/62` pruebas sin mocks AWS) con `npm run test` y `npm run build` en verde; listo para iniciar el **Lote 2B** (`process-document/handler.ts`) |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -41,7 +41,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | **0** | Ideación y Documentación Base | **Completado** | 2026-12-12 | N/A | N/A | N/A | `AGENTS.md` + 4 docs creados |
 | **1** | Scaffolding + Backend Core Amplify Gen 2 | **Completado** | 2026-12-12 | OK | — | Sandbox `us-east-1` OK (11/11 + smoke test `S3→EB→Lambda→CW`) | Lotes 1A, 1B y 1C (1.1–1.11) completados; `auth`, `storage`, `data`, 4 Lambdas Node 22, SNS y EventBridge desplegados sin ciclos |
-| **2** | Pipeline IA Serverless + Lambdas + Tests Puros | Pendiente | — | — | — | — | — |
+| **2** | Pipeline IA Serverless + Lambdas + Tests Puros | **En progreso (Lote 2A)** | 2026-12-12 | OK | OK (`62/62`) | *(Pendiente — Lote 2C / 2.7)* | Puntos 2.1 y 2.5 completados (`6` módulos nuevos en `shared/` + `6` suites Vitest sin mocks AWS); sigue 2.2 (`process-document/handler.ts`) |
 | **3** | Frontend Dark Cloud/FinOps 100% Español | Pendiente | — | — | — | — | — |
 | **4** | Producción Amplify Hosting + Entregables | Pendiente | — | — | — | — | — |
 
@@ -104,15 +104,23 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 ---
 
 ### Bloque 2 — Pipeline IA Serverless + Lambdas + Pruebas Puras
-- **Estado:** Pendiente
-- **Archivos creados/modificados:**
-  - *(Por llenar al completar Bloque 2)*
-- **Resultados de verificación:**
-  - `npm run test`: *(pendiente)*
-  - `npm run build`: *(pendiente)*
-  - Prueba real S3 → EventBridge → Lambda → Textract → Bedrock → AppSync → SNS: *(pendiente)*
-- **Ajustes / bloqueos / pendientes para Bloque 3:**
-  - *(Por llenar al completar Bloque 2)*
+- **Estado:** En progreso — **Lote 2A (puntos 2.1 y 2.5)** completado el 2026-12-12 (pendientes puntos 2.2, 2.3, 2.4, 2.6 y 2.7)
+- **Archivos creados/modificados (Lote 2A):**
+  - Capa compartida (`amplify/functions/shared/`): `amplify/functions/shared/hashUtils.ts`, `amplify/functions/shared/vendorNormalizer.ts`, `amplify/functions/shared/costCalculator.ts`, `amplify/functions/shared/bedrockParser.ts`, `amplify/functions/shared/crossCheck.ts`, `amplify/functions/shared/appsyncClient.ts` (`runtimeConfig.ts` del Bloque 1 sin cambios).
+  - Pruebas unitarias puras (`tests/unit/`): `tests/unit/hashUtils.test.ts`, `tests/unit/vendorNormalizer.test.ts`, `tests/unit/costCalculator.test.ts`, `tests/unit/bedrockParser.test.ts`, `tests/unit/crossCheck.test.ts`, `tests/unit/appsyncClient.test.ts`.
+  - Configuración Vitest y TypeScript estricto: `vitest.config.ts`, `tsconfig.test.json`, `tsconfig.node.json` (incluye `vitest.config.ts`), `package.json` (agrega `"typecheck:tests": "tsc -p tsconfig.test.json --noEmit"` e incluye `npm run typecheck:tests` en `"typecheck"`).
+  - Documentación: `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/PROGRESS.md`.
+- **Resultados de verificación (Lote 2A):**
+  - `npm run test` (`TEST_EXIT=0`, `1.93s`): `6` archivos pasaron (`6/6`), `62` pruebas pasaron (`62/62`, `0` fallos, `0` skipped) sin mocks de AWS SDK (`vendorNormalizer.test.ts`: 7, `costCalculator.test.ts`: 9, `hashUtils.test.ts`: 10, `bedrockParser.test.ts`: 19, `crossCheck.test.ts`: 10, `appsyncClient.test.ts`: 7).
+  - `npm run build` (`BUILD_EXIT=0`): `typecheck:app` (`tsc -b`), `typecheck:backend` (`tsc -p amplify/tsconfig.json --noEmit`), `typecheck:tests` (`tsc -p tsconfig.test.json --noEmit`) y `vite build` (`vite v8.4.2`, `2214` módulos en `802ms` → `dist/index.html` `0.91 kB`, CSS `16.16 kB`, JS `233.88 kB`) con salida `0`.
+  - Auditoría `AGENTS.md`: cero `any`, `@ts-ignore`, `@ts-expect-error`, imports de `$amplify/env/*`, `vi.mock` ni credenciales/ARNs/emails hardcodeados; `import type { Schema }` verificado en `appsyncClient.ts`.
+  - Prueba real `S3 → EventBridge → Lambda → Textract → Bedrock → AppSync → SNS`: *(pendiente — punto 2.7 tras implementar los handlers reales en 2.2–2.4)*.
+- **Notas técnicas y ajustes del Lote 2A:**
+  - `appsyncClient.ts` evita importar `$amplify/env/*`: valida `process.env` vía `resolveAmplifyDataClientEnv()`, deriva `DataClientEnv` desde `Parameters<typeof getAmplifyDataClientConfig>[0]` (dado que `@aws-amplify/backend/function/runtime` solo reexporta `getAmplifyDataClientConfig`), usa `import type { Schema }` para no empaquetar CDK en Lambda, cachea la promesa singleton únicamente cuando `env === process.env` (limpiando la caché si falla) y lee credenciales vivas en `getCredentialsAndIdentityId`.
+  - `vitest.config.ts` (`environment: 'node'`, `globals: false`, `include: ['tests/unit/**/*.test.ts']`) y `tsconfig.test.json` (mismos flags estrictos de `amplify/tsconfig.json`: `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`) quedaron integrados en `npm run typecheck` y `npm run build`.
+  - Se armonizó `cacheSavedUsd` en `docs/ARCHITECTURE.md` (§4.4 ↔ §5.3) con `costCalculator.ts` (`0.012` USD para `INVOICE` / `DEFAULT_CACHE_SAVED_USD` y `0.0035` USD para `CONTRACT`), y se añadieron variantes societarias con puntos parciales (`b v`, `n v`, `l l p`, etc.) en `vendorNormalizer.ts`.
+- **Próximo paso exacto para continuar Bloque 2:**
+  - **Lote 2B — punto 2.2: implementar `amplify/functions/process-document/handler.ts`** (SHA-256, deduplicación `FLAGGED_DUPLICATE` en AppSync, extracción Textract con fallback multimodal PDF en Bedrock Converse, Model Routing Nova Lite/Pro + `crossCheckInvoiceAgainstContracts`, telemetría y alertas SNS), seguido de `copilot-chat` (2.3), `approval-action` (2.4) y scripts demo/validación real en AWS (2.6–2.7).
 
 ---
 
