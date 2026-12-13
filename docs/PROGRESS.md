@@ -10,8 +10,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 2 completado (puntos 2.1–2.7); siguiente: Bloque 3 (Frontend Dark Cloud/FinOps 100% Español)** |
-| **Estado actual** | Bloque 2 completado el 2026-12-12 en `us-east-1`: capa pura `shared/`, 3 Lambdas completas (`process-document`, `copilot-chat`, `approval-action`), scripts operativos + 3 PNGs demo, `9/9` suites Vitest (`102/102`), `npm run build` en verde y validación E2E real en AWS sandbox (`S3 → EventBridge → Textract → Bedrock → AppSync → SNS`, `askCopilot`, RBAC `decideDocumentApproval` y CloudWatch Logs) confirmada; listo para iniciar el **Bloque 3** |
+| **Bloque activo** | **Bloque 3 completado (puntos 3.1–3.7 + pulido visual); siguiente: Bloque 4 (Producción en Amplify Hosting + Entregables)** |
+| **Estado actual** | Bloque 3 completado el 2026-12-13 (Lotes 3A, 3B, 3C + pulido visual Dark Cloud/FinOps): Frontend 100% español en React 19 + Tailwind CSS v4, Auth Cognito + RBAC (`VITE_DEMO_*`), carga real a S3 + Kit Demo secuencial, bandeja en vivo AppSync (`observeQuery` único), Drawer con preview S3 / comparativa / botón copiar SHA-256 / decisión RBAC, Copiloto Nova Pro con citas clicables, Telemetría Recharts (3 gráficas + 11 servicios AWS), `17/17` suites Vitest (`181/181`), `npm run build` en verde y validación E2E en navegador real (`OPERATOR` + `FINANCE_APPROVER`); listo para iniciar el **Bloque 4** |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -42,7 +42,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | **0** | Ideación y Documentación Base | **Completado** | 2026-12-12 | N/A | N/A | N/A | `AGENTS.md` + 4 docs creados |
 | **1** | Scaffolding + Backend Core Amplify Gen 2 | **Completado** | 2026-12-12 | OK | — | Sandbox `us-east-1` OK (11/11 + smoke test `S3→EB→Lambda→CW`) | Lotes 1A, 1B y 1C (1.1–1.11) completados; `auth`, `storage`, `data`, 4 Lambdas Node 22, SNS y EventBridge desplegados sin ciclos |
 | **2** | Pipeline IA Serverless + Lambdas + Tests Puros | **Completado** | 2026-12-12 | OK | OK (`102/102`) | E2E real `us-east-1` OK (Contract +\$350 Overcharge + Dedup \$0 + Copilot + RBAC + SNS + CW) | Puntos 2.1–2.7 completados; 3 Lambdas + 9 suites Vitest + PNGs demo + validación integral sobre `ampx sandbox` |
-| **3** | Frontend Dark Cloud/FinOps 100% Español | Pendiente | — | — | — | — | — |
+| **3** | Frontend Dark Cloud/FinOps 100% Español | **Completado** | 2026-12-13 | OK | OK (`181/181`) | E2E navegador real OK (`OPERATOR` + Kit Demo + Copiloto + Telemetría + RBAC `FINANCE_APPROVER`) | Puntos 3.1–3.7 (Lotes 3A–3C) + pulido visual integral en 11 archivos UI; `8` nuevas suites Vitest (`79` pruebas frontend puras) |
 | **4** | Producción Amplify Hosting + Entregables | Pendiente | — | — | — | — | — |
 
 ---
@@ -151,14 +151,27 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 ---
 
 ### Bloque 3 — Frontend Dark Cloud/FinOps 100% Español
-- **Estado:** Pendiente
+- **Estado:** Completado el 2026-12-13 (Lotes 3A, 3B, 3C + Pulido Visual Integral / puntos 3.1–3.7)
 - **Archivos creados/modificados:**
-  - *(Por llenar al completar Bloque 3)*
+  - **Lote 3A (`7d97657` — Fundación UI, Auth RBAC, Header y KPIs):** `tsconfig.app.json` (`types: ["vite/client", "node"]`), `src/index.css`, `src/main.tsx`, `src/App.tsx`, `src/lib/types.ts`, `src/lib/amplifyClient.ts`, `src/lib/formatters.ts`, `src/lib/kpiMetrics.ts`, `src/contexts/AuthContext.tsx`, `src/components/auth/LoginView.tsx`, `src/hooks/useDocOpsData.ts`, `src/components/layout/FinOpsHeader.tsx`, `src/components/dashboard/KpiStrip.tsx`.
+  - **Lote 3B (`1ce6c4f` — Carga S3, Kit Demo 1-Clic, Bandeja y Drawer RBAC):** `src/lib/uploadHelpers.ts`, `src/lib/documentUpload.ts`, `src/lib/demoKit.ts`, `src/lib/demoKitRunner.ts`, `src/lib/pipelineStages.ts`, `src/lib/documentDetail.ts`, `src/hooks/useDocumentDetail.ts`, `src/components/documents/UploadZone.tsx`, `src/components/documents/DemoKitButton.tsx`, `src/components/documents/DocumentPipelineTable.tsx`, `src/components/documents/DocumentDetailDrawer.tsx`.
+  - **Lote 3C (`1ce6c4f` — Copiloto Conversacional IA y Telemetría AWS):** `src/lib/copilotHelpers.ts`, `src/hooks/useCopilotSession.ts`, `src/components/copilot/CopilotPanel.tsx`, `src/lib/telemetryAnalytics.ts`, `src/components/observability/AwsTelemetryView.tsx`, `src/App.tsx`.
+  - **Pulido visual integral (post-3C sobre 11 archivos UI):** `src/index.css`, `src/App.tsx`, `src/components/layout/FinOpsHeader.tsx`, `src/components/auth/LoginView.tsx`, `src/components/dashboard/KpiStrip.tsx`, `src/components/documents/UploadZone.tsx`, `src/components/documents/DemoKitButton.tsx`, `src/components/documents/DocumentPipelineTable.tsx`, `src/components/documents/DocumentDetailDrawer.tsx`, `src/components/copilot/CopilotPanel.tsx`, `src/components/observability/AwsTelemetryView.tsx`.
+  - **Pruebas unitarias puras (`tests/unit/`):** `tests/unit/formatters.test.ts` (`19`), `tests/unit/kpiMetrics.test.ts` (`4`), `tests/unit/uploadHelpers.test.ts`, `tests/unit/pipelineStages.test.ts`, `tests/unit/demoKit.test.ts`, `tests/unit/documentDetail.test.ts`, `tests/unit/copilotUiHelpers.test.ts` (`8`) y `tests/unit/telemetryAnalytics.test.ts` (`10`), sumando `+79` pruebas frontend puras (`0` `vi.mock`).
+  - **Documentación:** `docs/PLAN.md`, `docs/PROGRESS.md`.
 - **Resultados de verificación:**
-  - `npm run test` / `npm run build`: *(pendiente)*
-  - Pruebas E2E navegador (`OPERATOR`, Kit Demo, `FINANCE_APPROVER`, Copiloto, Telemetría): *(pendiente)*
-- **Ajustes / bloqueos / pendientes para Bloque 4:**
-  - *(Por llenar al completar Bloque 3)*
+  - `npm run test`: salida `0` — **`17/17` suites (`181/181` pruebas en verde, `0` fallos, `0` skipped, `0` `vi.mock`)**.
+  - `npm run build`: salida `0` (`typecheck:app`, `typecheck:backend`, `typecheck:tests` y `vite build` limpio en `dist/`).
+  - **Validación E2E en navegador real (`ampx sandbox` `us-east-1` + `npm run dev`):**
+    1. **`OPERATOR` (`operador@docops-demo.local`) + Kit Demo Real (3 PNGs en S3):** transición en vivo sin recargar hasta `Pendiente de aprobación` (Contrato CloudHosting LATAM `$1,200.00 USD` `Tope mensual`, Factura sobrecobro `$1,550.00 USD` / `Crítico 90/100` con `+$350.00 USD` / `+29.17%`) y `Duplicado detectado` (`Caché SHA-256`, `$0.0000 USD`, `510 ms`), con vista previa segura S3 (`getUrl()`) y bloqueo RBAC para `OPERATOR`.
+    2. **Copiloto IA (`Amazon Nova Pro`, `2.41 s`, `2,597` tokens):** respuesta grounded sobre el sobrecobro de `$350.00 USD` con chip de cita clicable hacia `DocumentDetailDrawer`.
+    3. **Telemetría AWS (`recharts`):** `12` eventos registrados, `2` caché hits SHA-256 (`36.6% ahorro`), latencia promedio `1.93 s`, `18,871` tokens (`$0.0416 USD` costo IA vs `$0.0240 USD` ahorro caché) y mapa de los `11` servicios AWS.
+    4. **`FINANCE_APPROVER` (`finanzas@docops-demo.local`) + pulido visual:** validado comentario obligatorio en `Decisión Financiera RBAC`, bandeja actualizada en vivo (`Decididos 2`, `Pendientes 1`, contrato `Aprobado`, duplicado `Rechazado` y sobrecobro `Pendiente de aprobación`), header en 1 sola fila en `1280px+` y monto `Tope mensual` visible en contratos.
+- **Notas técnicas y ajustes del Bloque 3:**
+  - **Suscripciones y estado centralizado en `App.tsx`:** una sola llamada `useDocOpsData(true)` (`observeQuery()`) alimenta KPIs, tabla, selector `focusDocumentId` del Copiloto y gráficas `AwsTelemetryView`, evitando suscripciones duplicadas; `selectedDocumentId` abre `DocumentDetailDrawer` tanto desde filas como desde citas del Copiloto.
+  - **Compatibilidad TypeScript y Tailwind v4:** `"node"` en `"types"` de `tsconfig.app.json` (eliminando `TS2580` al importar `Schema`), interfaces ligeras en `useCopilotSession` para evitar `TS2589`, `@theme` exclusivo en `src/index.css` sin `tailwind.config.js` ni `@aws-amplify/ui-react`, y altura explícita (`h-[280px] w-full` + `height={280}`) en los 3 `<ResponsiveContainer>` de Recharts.
+  - **Limpieza visual (`craft-floor.md`) y datos contractuales:** en `DocumentPipelineTable`, contratos sin `totalAmount` muestran `contractMonthlyCap` (`Tope mensual`) y `Ref. CTR-...`; `DocumentDetailDrawer` incorpora header sticky compacto, barra técnica con botón funcional **Copiar SHA-256** (`navigator.clipboard.writeText` + limpieza `clearTimeout`) y eliminación de tarjetas anidadas.
+- **Próximo paso exacto:** **Bloque 4 — Producción en Amplify Hosting + Pulido + Entregables** (`amplify.yml` con `npm ci` + `npx ampx pipeline-deploy`, auditoría Git, conexión en AWS Amplify Hosting `us-east-1`, siembra de cuentas demo en prod, `README.md`, `docs/video-demo-script.md` y smoke test E2E en URL pública).
 
 ---
 

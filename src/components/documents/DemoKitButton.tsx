@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   CopyCheck,
   Loader2,
@@ -40,6 +42,12 @@ interface PendingPreflightState {
   readonly summary: DemoPreflightSummary;
 }
 
+const COMPACT_STEP_CHIPS = [
+  { index: 1, prefix: '1.', label: 'Contrato $1,200', indexClass: 'text-accent-indigo' },
+  { index: 2, prefix: '2.', label: 'Sobrecobro $1,550', indexClass: 'text-status-warn' },
+  { index: 3, prefix: '3.', label: 'Duplicado $0', indexClass: 'text-status-ok' },
+] as const;
+
 function createInitialStepStates(): readonly DemoStepState[] {
   return DEMO_SCENARIO_STEPS.map((step) => ({
     step,
@@ -72,7 +80,9 @@ function renderStepStatusIcon(status: DemoStepState['status']): ReactElement {
     case 'pending':
       return <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />;
     case 'running':
-      return <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-cyan" aria-hidden="true" />;
+      return (
+        <Loader2 className="h-3.5 w-3.5 text-accent-cyan motion-safe:animate-spin" aria-hidden="true" />
+      );
     case 'completed':
       return <CheckCircle2 className="h-3.5 w-3.5 text-status-ok" aria-hidden="true" />;
     case 'duplicate':
@@ -101,6 +111,7 @@ function extractDemoErrorMessage(error: unknown): string {
  */
 export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps): ReactElement {
   const [isRunning, setIsRunning] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [runState, setRunState] = useState<DemoRunState | null>(null);
   const [pendingPreflight, setPendingPreflight] = useState<PendingPreflightState | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -129,6 +140,20 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
       runningLockRef.current = false;
     };
   }, []);
+
+  const hasAutoExpandCondition =
+    isRunning ||
+    pendingPreflight !== null ||
+    runState?.phase === 'DONE' ||
+    runState?.phase === 'FAILED' ||
+    errorMessage !== null ||
+    cancelledNotice !== null;
+
+  useEffect(() => {
+    if (hasAutoExpandCondition) {
+      setIsDetailOpen(true);
+    }
+  }, [hasAutoExpandCondition]);
 
   const readLiveDocument = (documentId: string): DocOpsDocument | null => {
     return documentsRef.current.find((doc) => doc.id === documentId) ?? null;
@@ -229,6 +254,8 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
       return;
     }
 
+    setIsDetailOpen(true);
+
     await runLockedTask(async (controller) => {
       setPendingPreflight(null);
 
@@ -277,6 +304,7 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
     setPendingPreflight(null);
     setRunState(null);
     setErrorMessage(null);
+    setIsDetailOpen(false);
   };
 
   const handleCancelWait = (): void => {
@@ -300,206 +328,233 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
 
   const isDone = runState?.phase === 'DONE';
   const duplicateStepsCount = stepStates.filter((s) => s.status === 'duplicate').length;
+  const isLockedOpen = isRunning || pendingPreflight !== null;
+  const isExpanded = isLockedOpen || isDetailOpen;
 
   return (
     <section
       aria-labelledby="demo-kit-heading"
-      className="finops-card flex h-full flex-col justify-between gap-4 p-5"
+      className="finops-card flex flex-col gap-3.5 p-4 sm:p-5"
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-indigo/35 bg-accent-indigo/15 text-accent-indigo">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 id="demo-kit-heading" className="text-base font-semibold text-slate-50">
-                Kit Demo Real (CloudHosting LATAM)
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Sube 3 PNGs reales secuencialmente a S3: contrato ($1,200), sobrecobro ($1,550) y
-                duplicado SHA-256 ($0.00).
-              </p>
-            </div>
-          </div>
-
-          <span className="badge-indigo">3 pasos AWS</span>
+      {/* Cabecera compacta */}
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 shrink-0 text-accent-indigo" aria-hidden="true" />
+          <h2 id="demo-kit-heading" className="text-sm font-semibold text-slate-50">
+            Escenario Demo Real
+          </h2>
         </div>
 
-        <ol className="space-y-2">
-          {stepStates.map((stepState) => {
-            const { step } = stepState;
-            const statusMeta = getStepStatusBadge(stepState.status);
-            const showDetail =
-              stepState.detail && stepState.detail.trim().length > 0
-                ? stepState.detail
-                : step.description;
+        <button
+          type="button"
+          disabled={isLockedOpen}
+          aria-expanded={isExpanded}
+          aria-controls="demo-kit-detail-panel"
+          onClick={() => setIsDetailOpen((prev) => !prev)}
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-surface-elevated hover:text-slate-100 cursor-pointer disabled:cursor-default disabled:opacity-60"
+        >
+          <span>{isExpanded ? 'Ocultar detalle' : 'Ver detalle'}</span>
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
 
-            return (
-              <li
-                key={step.index}
-                className="rounded-lg border border-border-subtle bg-surface-elevated/75 px-3 py-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-canvas font-mono text-[11px] font-semibold tabular-nums text-slate-300">
-                      {step.index}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-slate-100">{step.title}</p>
-                      <p className="text-[11px] text-slate-400">
-                        {getDocumentTypeLabel(step.documentType)} ·{' '}
-                        <span className="font-mono">{step.fileName}</span>
-                      </p>
+      {/* Resumen ejecutivo de 1 línea */}
+      <p className="text-xs text-slate-400">
+        Sube secuencialmente 3 PNGs reales a Amazon S3 para validar Textract, Bedrock y caché SHA-256.
+      </p>
+
+      {/* Estado compacto inactivo vs detalle expandido */}
+      {!isExpanded ? (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Pasos del escenario demo">
+          {COMPACT_STEP_CHIPS.map((chip) => (
+            <span
+              key={chip.index}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border-subtle bg-canvas px-2 py-1 font-mono font-mono-nums text-[11px] tabular-nums text-slate-200"
+            >
+              <span className={chip.indexClass}>{chip.prefix}</span>
+              <span>{chip.label}</span>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div id="demo-kit-detail-panel" className="space-y-3">
+          <ol className="divide-y divide-border-subtle border-t border-border-subtle">
+            {stepStates.map((stepState) => {
+              const { step } = stepState;
+              const statusMeta = getStepStatusBadge(stepState.status);
+              const showDetail =
+                stepState.detail && stepState.detail.trim().length > 0
+                  ? stepState.detail
+                  : step.description;
+
+              return (
+                <li key={step.index} className="py-2.5 last:pb-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-canvas font-mono font-mono-nums text-[11px] font-semibold tabular-nums text-slate-300">
+                        {step.index}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-100">{step.title}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {getDocumentTypeLabel(step.documentType)} ·{' '}
+                          <span className="font-mono">{step.fileName}</span>
+                        </p>
+                      </div>
                     </div>
+
+                    <span className={statusMeta.badgeClass}>
+                      {renderStepStatusIcon(stepState.status)}
+                      <span>{statusMeta.label}</span>
+                    </span>
                   </div>
 
-                  <span className={statusMeta.badgeClass}>
-                    {renderStepStatusIcon(stepState.status)}
-                    <span>{statusMeta.label}</span>
-                  </span>
+                  <p className="mt-1 pl-7 text-[11px] leading-snug text-slate-300">{showDetail}</p>
+                </li>
+              );
+            })}
+          </ol>
+
+          {pendingPreflight ? (
+            <div
+              role="alert"
+              className="space-y-3 rounded-lg border border-status-warn/40 bg-status-warn/10 p-3 text-xs text-amber-100"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-status-warn">
+                    Documentos demo ya detectados en DynamoDB
+                  </p>
+                  <p className="leading-relaxed text-amber-100/95">
+                    {pendingPreflight.summary.message}
+                  </p>
+                  <ul className="space-y-0.5 font-mono font-mono-nums text-[11px] tabular-nums text-amber-200">
+                    {pendingPreflight.matches.map((match) => (
+                      <li key={match.fileName}>
+                        {match.fileName}: {match.existingCount} coincidencia(s) activa(s)
+                      </li>
+                    ))}
+                  </ul>
                 </div>
+              </div>
 
-                <p className="mt-1.5 text-[11px] leading-snug text-slate-300">{showDetail}</p>
-              </li>
-            );
-          })}
-        </ol>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleConfirmPreflightContinue();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-status-warn/50 bg-status-warn/20 px-3 py-1.5 text-xs font-semibold text-amber-50 transition-colors hover:bg-status-warn/30 cursor-pointer"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Continuar de todos modos</span>
+                </button>
 
-        {pendingPreflight ? (
-          <div
-            role="alert"
-            className="space-y-3 rounded-xl border border-status-warn/45 bg-status-warn/10 p-3.5 text-xs text-amber-100"
-          >
-            <div className="flex items-start gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCancelPreflight}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white cursor-pointer"
+                >
+                  <span>Cancelar</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {runState && !pendingPreflight ? (
+            <div className="space-y-2 border-t border-border-subtle pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-slate-200">{runState.label}</span>
+                <span className="font-mono font-mono-nums font-semibold tabular-nums text-accent-cyan">
+                  {activeStepDisplay}/{totalSteps}
+                </span>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-label="Progreso global del escenario demo"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={
+                  runState.phase === 'UPLOADING' && runState.uploadPercent !== undefined
+                    ? runState.uploadPercent
+                    : progressRatioPercent
+                }
+                className="h-1.5 w-full overflow-hidden rounded-full bg-canvas"
+              >
+                <div
+                  className={`h-full motion-safe:transition-all motion-safe:duration-300 ${
+                    runState.phase === 'FAILED'
+                      ? 'bg-status-critical'
+                      : runState.phase === 'DONE'
+                        ? 'bg-status-ok'
+                        : 'bg-accent-indigo'
+                  }`}
+                  style={{
+                    width: `${
+                      runState.phase === 'UPLOADING' && runState.uploadPercent !== undefined
+                        ? runState.uploadPercent
+                        : progressRatioPercent
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {isDone ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-status-ok/40 bg-status-ok/10 p-3 text-xs text-emerald-100"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-semibold text-status-ok">
+                  Escenario demo real completado en AWS ({completedStepsCount}/{totalSteps})
+                </p>
+                <p className="leading-relaxed text-emerald-100/95">
+                  {duplicateStepsCount > 0
+                    ? `Se procesaron los ${totalSteps} archivos en orden real (${duplicateStepsCount} paso(s) previo(s) marcado(s) como duplicado SHA-256 y reenvío validado en caché). Revisa la tabla y el detalle en vivo.`
+                    : `Los ${totalSteps} archivos reales completaron el pipeline secuencial en AWS (Textract, Bedrock y caché SHA-256). Abre cada fila en la tabla para revisar hallazgos y aprobar o rechazar.`}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {cancelledNotice ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-status-warn/40 bg-status-warn/10 p-3 text-xs text-amber-100"
+            >
               <AlertTriangle
                 className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
                 aria-hidden="true"
               />
-              <div className="space-y-1.5">
-                <p className="font-semibold text-status-warn">
-                  Documentos demo ya detectados en DynamoDB
-                </p>
-                <p className="leading-relaxed text-amber-100/90">
-                  {pendingPreflight.summary.message}
-                </p>
-                <ul className="space-y-0.5 font-mono text-[11px] tabular-nums text-amber-200/90">
-                  {pendingPreflight.matches.map((match) => (
-                    <li key={match.fileName}>
-                      {match.fileName}: {match.existingCount} coincidencia(s) activa(s)
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <p className="leading-relaxed">{cancelledNotice}</p>
             </div>
+          ) : null}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  void handleConfirmPreflightContinue();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-status-warn/50 bg-status-warn/20 px-3 py-1.5 text-xs font-semibold text-amber-50 transition-colors hover:bg-status-warn/30 cursor-pointer"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Continuar de todos modos</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCancelPreflight}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white cursor-pointer"
-              >
-                <span>Cancelar</span>
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {runState && !pendingPreflight ? (
-          <div className="space-y-2 rounded-xl border border-border-subtle bg-canvas/75 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-slate-200">{runState.label}</span>
-              <span className="font-mono font-semibold tabular-nums text-accent-cyan">
-                {activeStepDisplay}/{totalSteps}
-              </span>
-            </div>
-
+          {errorMessage ? (
             <div
-              role="progressbar"
-              aria-label="Progreso global del escenario demo"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={
-                runState.phase === 'UPLOADING' && runState.uploadPercent !== undefined
-                  ? runState.uploadPercent
-                  : progressRatioPercent
-              }
-              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated"
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-status-critical/40 bg-status-critical/10 p-3 text-xs text-rose-100"
             >
-              <div
-                className={`h-full transition-all duration-300 ${
-                  runState.phase === 'FAILED'
-                    ? 'bg-status-critical'
-                    : runState.phase === 'DONE'
-                      ? 'bg-status-ok'
-                      : 'bg-accent-indigo'
-                }`}
-                style={{
-                  width: `${
-                    runState.phase === 'UPLOADING' && runState.uploadPercent !== undefined
-                      ? runState.uploadPercent
-                      : progressRatioPercent
-                  }%`,
-                }}
-              />
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-critical" aria-hidden="true" />
+              <p className="leading-relaxed">{errorMessage}</p>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
+      )}
 
-        {isDone ? (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-status-ok/40 bg-status-ok/10 p-3 text-xs text-emerald-100"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="font-semibold text-status-ok">
-                Escenario demo real completado en AWS ({completedStepsCount}/{totalSteps})
-              </p>
-              <p className="leading-relaxed text-emerald-100/90">
-                {duplicateStepsCount > 0
-                  ? `Se procesaron los ${totalSteps} archivos en orden real (${duplicateStepsCount} paso(s) previo(s) marcado(s) como duplicado SHA-256 y reenvío validado en caché). Revisa la tabla y el detalle en vivo.`
-                  : `Los ${totalSteps} archivos reales completaron el pipeline secuencial en AWS (Textract, Bedrock y caché SHA-256). Abre cada fila en la tabla para revisar hallazgos y aprobar o rechazar.`}
-              </p>
-            </div>
-          </div>
-        ) : null}
-
-        {cancelledNotice ? (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-status-warn/40 bg-status-warn/10 p-3 text-xs text-amber-100"
-          >
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed">{cancelledNotice}</p>
-          </div>
-        ) : null}
-
-        {errorMessage ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-status-critical/40 bg-status-critical/10 p-3 text-xs text-rose-100"
-          >
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-critical" aria-hidden="true" />
-            <p className="leading-relaxed">{errorMessage}</p>
-          </div>
-        ) : null}
-      </div>
-
+      {/* CTA principal */}
       <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
         <button
           type="button"
@@ -508,11 +563,11 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
           onClick={() => {
             void handleStartDemoClick();
           }}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent-indigo px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+          className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent-indigo px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
         >
           {isRunning ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
               <span>Ejecutando escenario en AWS...</span>
             </>
           ) : (
@@ -527,7 +582,7 @@ export function DemoKitButton({ uploadedByEmail, documents }: DemoKitButtonProps
           <button
             type="button"
             onClick={handleCancelWait}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-status-warn/50 hover:text-amber-100 cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-status-warn/50 hover:text-amber-100 cursor-pointer"
           >
             <StopCircle className="h-3.5 w-3.5 text-status-warn" aria-hidden="true" />
             <span>Cancelar espera</span>

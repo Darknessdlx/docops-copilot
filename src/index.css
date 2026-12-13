@@ -23,6 +23,7 @@
     color-scheme: dark;
     font-family: var(--font-sans);
     background-color: var(--color-canvas);
+    color: #f1f5f9;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border-strong) var(--color-canvas);
   }
@@ -31,6 +32,17 @@
     margin: 0;
     min-height: 100vh;
     background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -10%, rgba(56, 189, 248, 0.055), transparent 72%),
+      radial-gradient(ellipse 55% 32% at 85% -6%, rgba(99, 102, 241, 0.045), transparent 68%);
+    background-repeat: no-repeat;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgb(56 189 248 / 0.24);
+    color: #f8fafc;
   }
 
   a:focus-visible,
@@ -40,7 +52,8 @@
   textarea:focus-visible,
   summary:focus-visible,
   [tabindex]:focus-visible {
-    @apply outline-none ring-2 ring-accent-cyan/70 ring-offset-2 ring-offset-canvas;
+    outline: 2px solid rgb(56 189 248 / 0.75);
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -71,17 +84,28 @@
   }
   50% {
     opacity: 0.55;
-    transform: scale(1.25);
+    transform: scale(1.2);
+  }
+}
+
+@layer utilities {
+  .font-mono-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer components {
   .finops-card {
-    @apply rounded-xl border border-border-subtle bg-surface shadow-sm shadow-black/20;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
   }
 
   .finops-card-elevated {
-    @apply rounded-xl border border-border-strong bg-surface-elevated shadow-md shadow-black/30;
+    background-color: var(--color-surface-elevated);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.75rem;
   }
 
   .badge-ok {
@@ -93,7 +117,7 @@
   }
 
   .badge-critical {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-status-critical/30 bg-status-critical/10 px-2.5 py-0.5 text-xs font-medium text-status-critical;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-status-critical/30 bg-status-critical/10 px-2.5 py-0.5 text-xs font-medium text-rose-300;
   }
 
   .badge-cyan {
@@ -101,7 +125,7 @@
   }
 
   .badge-indigo {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-indigo/30 bg-accent-indigo/10 px-2.5 py-0.5 text-xs font-medium text-accent-indigo;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-indigo/30 bg-accent-indigo/10 px-2.5 py-0.5 text-xs font-medium text-indigo-300;
   }
 
   .badge-neutral {
@@ -110,12 +134,22 @@
 
   .pipeline-dot-active {
     animation: pipeline-pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    box-shadow: 0 0 0 3px rgb(56 189 248 / 0.22);
+    outline: 2px solid rgb(56 189 248 / 0.28);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pipeline-dot-active {
-      animation: none;
-    }
+  .pipeline-dot-active {
+    animation: none;
   }
 }

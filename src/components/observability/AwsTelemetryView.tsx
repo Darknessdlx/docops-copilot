@@ -70,6 +70,11 @@ interface CustomTooltipProps {
 
 const SKELETON_KPI_KEYS = ['events', 'latency', 'tokens', 'cost'] as const;
 const SKELETON_CHART_KEYS = ['routing', 'latencies', 'savings'] as const;
+const AXIS_TICK_STYLE = {
+  fill: '#94A3B8',
+  fontSize: 11,
+  fontFamily: 'var(--font-mono)',
+} as const;
 
 function readTooltipNumericValue(
   value: CustomTooltipPayloadItem['value'],
@@ -168,7 +173,7 @@ function RoutingTooltip({ active, payload }: CustomTooltipProps): ReactElement |
   }
 
   return (
-    <div className="min-w-[210px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/50">
+    <div className="min-w-[210px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/40">
       <div className="flex items-center gap-2 border-b border-border-subtle pb-2">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -223,7 +228,7 @@ function LatencyTooltip({
   const heading = bar ? bar.label : typeof label === 'string' ? label : 'Operación';
 
   return (
-    <div className="min-w-[220px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/50">
+    <div className="min-w-[220px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/40">
       <div className="border-b border-border-subtle pb-2">
         <p className="font-semibold text-slate-100">{heading}</p>
         {bar ? (
@@ -277,7 +282,7 @@ function CostSavingsTooltip({
   const heading = bar ? bar.label : typeof label === 'string' ? label : 'Operación';
 
   return (
-    <div className="min-w-[230px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/50">
+    <div className="min-w-[230px] rounded-xl border border-border-strong bg-surface-elevated p-3 text-xs shadow-lg shadow-black/40">
       <div className="border-b border-border-subtle pb-2">
         <p className="font-semibold text-slate-100">{heading}</p>
         {bar ? (
@@ -350,7 +355,7 @@ function formatServiceIndex(index: number): string {
 }
 
 /**
- * Vista de observabilidad FinOps y telemetria AWS en tiempo real con graficas Recharts e inventario de los 11 servicios.
+ * Vista de observabilidad FinOps y telemetría AWS en tiempo real con gráficas Recharts e inventario de los 11 servicios.
  */
 export function AwsTelemetryView({
   telemetryMetrics,
@@ -366,6 +371,11 @@ export function AwsTelemetryView({
   const routingData = useMemo(
     () => buildModelRoutingData(telemetryMetrics),
     [telemetryMetrics],
+  );
+
+  const totalRoutingEvents = useMemo(
+    () => routingData.reduce((acc, slice) => acc + slice.count, 0),
+    [routingData],
   );
 
   const latencyData = useMemo(
@@ -386,57 +396,49 @@ export function AwsTelemetryView({
   const showSkeleton = isLoading && telemetryMetrics.length === 0;
 
   return (
-    <div className="space-y-6">
-      {/* Cabecera de la vista */}
-      <section aria-labelledby="telemetry-view-heading" className="finops-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-status-ok/30 bg-status-ok/10">
-              <Activity className="h-5 w-5 text-status-ok" aria-hidden="true" />
-            </div>
-            <div>
-              <h1
-                id="telemetry-view-heading"
-                className="text-base font-semibold text-slate-50 sm:text-lg"
-              >
-                Telemetría AWS y Costos FinOps
-              </h1>
-              <p className="mt-1 text-sm text-slate-400">
-                Métricas reales de{' '}
-                <span className="font-medium text-slate-200">Model Routing</span> (Nova Lite
-                vs. Nova Pro), latencias por etapa y ahorro por caché SHA-256 desde{' '}
-                <code className="font-mono text-xs text-accent-cyan">TelemetryMetric</code>.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={isSynced ? 'badge-ok' : 'badge-cyan'}>
-              {isSynced ? 'En vivo · AppSync' : 'Sincronizando...'}
-            </span>
-            <span className="badge-neutral font-mono tabular-nums">us-east-1</span>
-            <span className="badge-indigo font-mono tabular-nums">
-              {overview.totalEvents}{' '}
-              {overview.totalEvents === 1 ? 'evento' : 'eventos'}
-            </span>
-          </div>
+    <div className="space-y-5">
+      {/* Encabezado editorial limpio */}
+      <header
+        aria-labelledby="telemetry-view-heading"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
+        <div>
+          <h1
+            id="telemetry-view-heading"
+            className="text-lg font-semibold tracking-tight text-slate-50 sm:text-xl"
+          >
+            Telemetría AWS y FinOps
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-400">
+            Métricas en tiempo real de Model Routing, latencias por operación y ahorro por caché SHA-256.
+          </p>
         </div>
-      </section>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!isSynced ? (
+            <span className="badge-cyan font-mono tabular-nums">Sincronizando...</span>
+          ) : null}
+          <span className="badge-neutral font-mono tabular-nums">
+            {overview.totalEvents}{' '}
+            {overview.totalEvents === 1 ? 'evento' : 'eventos'} · {awsServices.length} servicios AWS
+          </span>
+        </div>
+      </header>
 
       {showSkeleton ? (
         <>
           <section
             aria-label="Cargando indicadores de telemetría"
             aria-busy="true"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
           >
             {SKELETON_KPI_KEYS.map((key) => (
-              <div key={key} className="finops-card animate-pulse p-5">
+              <div key={key} className="finops-card motion-safe:animate-pulse p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="h-3.5 w-36 rounded bg-surface-elevated" />
-                  <div className="h-8 w-8 rounded-lg bg-surface-elevated" />
+                  <div className="h-3.5 w-32 rounded bg-surface-elevated" />
+                  <div className="h-4 w-4 rounded bg-surface-elevated" />
                 </div>
-                <div className="mt-4 h-7 w-28 rounded bg-surface-elevated" />
+                <div className="mt-3 h-7 w-28 rounded bg-surface-elevated" />
                 <div className="mt-4 h-3 w-full rounded bg-surface-elevated" />
               </div>
             ))}
@@ -445,12 +447,12 @@ export function AwsTelemetryView({
           <section
             aria-label="Cargando gráficas de telemetría"
             aria-busy="true"
-            className="grid grid-cols-1 gap-6 xl:grid-cols-2"
+            className="grid grid-cols-1 gap-5 xl:grid-cols-2"
           >
             {SKELETON_CHART_KEYS.map((key, idx) => (
               <div
                 key={key}
-                className={`finops-card animate-pulse p-5 ${
+                className={`finops-card motion-safe:animate-pulse p-5 ${
                   idx === 0 ? 'xl:col-span-2' : ''
                 }`}
               >
@@ -465,35 +467,33 @@ export function AwsTelemetryView({
           {/* Tira de 4 KPIs reales de telemetría */}
           <section
             aria-label="Indicadores de telemetría FinOps"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
           >
             {/* 1. Eventos Registrados */}
-            <article className="finops-card flex flex-col justify-between p-5 transition-colors hover:border-border-strong">
+            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <h2 className="text-xs font-medium text-slate-400">
                     Eventos Registrados
                   </h2>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent-indigo/30 bg-accent-indigo/10">
-                    <Activity className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
-                  </span>
+                  <Activity className="h-4 w-4 shrink-0 text-accent-indigo" aria-hidden="true" />
                 </div>
-                <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
+                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
                   {formatTokenCount(overview.totalEvents)}
                 </p>
               </div>
-              <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs text-slate-400">
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
                 <p className="flex flex-wrap items-center gap-x-1.5">
-                  <span className="font-mono font-medium tabular-nums text-status-ok">
+                  <span className="font-mono font-mono-nums font-medium tabular-nums text-status-ok">
                     {overview.cacheHitEvents}
                   </span>
                   <span>
                     {overview.cacheHitEvents === 1 ? 'caché hit' : 'caché hits'} SHA-256
                   </span>
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-400">
                   Sobre{' '}
-                  <span className="font-mono tabular-nums text-slate-300">
+                  <span className="font-mono font-mono-nums tabular-nums text-slate-200">
                     {documents.length}
                   </span>{' '}
                   {documents.length === 1 ? 'documento' : 'documentos'} en cartera
@@ -502,25 +502,23 @@ export function AwsTelemetryView({
             </article>
 
             {/* 2. Latencia Promedio */}
-            <article className="finops-card flex flex-col justify-between p-5 transition-colors hover:border-border-strong">
+            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <h2 className="text-xs font-medium text-slate-400">
                     Latencia Promedio
                   </h2>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent-cyan/30 bg-accent-cyan/10">
-                    <Clock className="h-4 w-4 text-accent-cyan" aria-hidden="true" />
-                  </span>
+                  <Clock className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
                 </div>
-                <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-accent-cyan">
+                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-accent-cyan">
                   {overview.totalEvents > 0 ? formatLatencyMs(overview.avgLatencyMs) : '—'}
                 </p>
               </div>
-              <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs text-slate-400">
-                <p>Promedio real por operación registrada</p>
-                <p className="text-[11px] text-slate-500">
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
+                <p>Promedio por operación registrada</p>
+                <p className="text-[11px] text-slate-400">
                   Costo prom./doc:{' '}
-                  <span className="font-mono tabular-nums text-slate-300">
+                  <span className="font-mono font-mono-nums tabular-nums text-slate-200">
                     {formatAiCostUsd(overview.avgCostPerDocumentUsd)}
                   </span>
                 </p>
@@ -528,68 +526,65 @@ export function AwsTelemetryView({
             </article>
 
             {/* 3. Tokens Consumidos */}
-            <article className="finops-card flex flex-col justify-between p-5 transition-colors hover:border-border-strong">
+            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Tokens Consumidos (Entrada / Salida)
+                  <h2 className="text-xs font-medium text-slate-400">
+                    Tokens Consumidos
                   </h2>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent-cyan/30 bg-accent-cyan/10">
-                    <Cpu className="h-4 w-4 text-accent-cyan" aria-hidden="true" />
-                  </span>
+                  <Cpu className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
                 </div>
-                <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
+                <p className="mt-2.5 font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
                   {formatTokenCount(overview.totalTokens)}
                 </p>
               </div>
-              <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs text-slate-400">
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
                 <p className="flex flex-wrap items-center gap-x-1.5">
-                  <span className="font-mono font-medium tabular-nums text-slate-200">
+                  <span className="font-mono font-mono-nums font-medium tabular-nums text-slate-200">
                     {formatTokenCount(overview.totalInputTokens)}
                   </span>
                   <span>entrada</span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono font-medium tabular-nums text-slate-200">
+                  <span className="font-mono font-mono-nums font-medium tabular-nums text-slate-200">
                     {formatTokenCount(overview.totalOutputTokens)}
                   </span>
                   <span>salida</span>
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  Conteo reportado por Bedrock Converse API
-                </p>
+                <p className="text-[11px] text-slate-400">Conteo Bedrock Converse API</p>
               </div>
             </article>
 
-            {/* 4. Costo IA vs. Ahorro Caché */}
-            <article className="finops-card flex flex-col justify-between p-5 transition-colors hover:border-border-strong">
+            {/* 4. Ahorro Caché SHA-256 / Costo IA */}
+            <article className="finops-card flex flex-col justify-between p-4 transition-colors hover:border-border-strong">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Costo IA vs. Ahorro Caché
+                  <h2 className="text-xs font-medium text-slate-400">
+                    Ahorro Caché SHA-256
                   </h2>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-status-ok/30 bg-status-ok/10">
-                    <Coins className="h-4 w-4 text-status-ok" aria-hidden="true" />
-                  </span>
+                  <Coins className="h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
                 </div>
-                <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-indigo-300">
-                    {formatAiCostUsd(overview.totalAiCostUsd)}
-                  </span>
-                  <span className="text-xs text-slate-500">vs</span>
-                  <span className="font-mono text-sm font-semibold tabular-nums text-status-ok">
+                <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap font-mono font-mono-nums text-xl font-semibold tracking-tight tabular-nums text-status-ok xl:text-[22px]">
                     {formatAiCostUsd(overview.totalCacheSavedUsd)}
                   </span>
+                  <span
+                    className={`whitespace-nowrap font-mono font-mono-nums text-[11px] tabular-nums ${
+                      overview.totalCacheSavedUsd > 0 ? 'badge-ok' : 'badge-neutral'
+                    }`}
+                  >
+                    {overview.savingsRatePercent.toFixed(1)}% ahorro
+                  </span>
                 </div>
-              </div>
-              <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs text-slate-400">
-                <p className="flex items-center justify-between gap-2">
-                  <span>Tasa de ahorro caché</span>
-                  <span className="badge-ok font-mono tabular-nums">
-                    {overview.savingsRatePercent.toFixed(1)}%
+                <p className="mt-1.5 text-xs text-slate-300">
+                  Costo IA real:{' '}
+                  <span className="whitespace-nowrap font-mono font-mono-nums font-medium tabular-nums text-slate-100">
+                    {formatAiCostUsd(overview.totalAiCostUsd)}
                   </span>
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  Gasto Bedrock/Textract frente a costo evitado
+              </div>
+              <div className="mt-3 space-y-1 border-t border-border-subtle pt-2.5 text-xs text-slate-400">
+                <p className="text-[11px] text-slate-400">
+                  Deduplicación frente a consumo Bedrock/Textract
                 </p>
               </div>
             </article>
@@ -601,8 +596,8 @@ export function AwsTelemetryView({
               aria-label="Sin métricas de telemetría registradas"
               className="finops-card flex flex-col items-center justify-center px-6 py-12 text-center"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border-strong bg-surface-elevated">
-                <Layers className="h-6 w-6 text-accent-cyan" aria-hidden="true" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border-strong bg-surface-elevated">
+                <Layers className="h-5 w-5 text-accent-cyan" aria-hidden="true" />
               </div>
               <h2 className="mt-4 text-base font-semibold text-slate-100">
                 Aún no existen eventos en TelemetryMetric
@@ -611,17 +606,17 @@ export function AwsTelemetryView({
                 Las gráficas se alimentan exclusivamente de ejecuciones reales en AWS Lambda,
                 Amazon Textract, Amazon Bedrock y caché SHA-256. Sube un documento o ejecuta el
                 escenario demo desde{' '}
-                <span className="font-medium text-slate-200">Bandeja de Auditoría</span> o realiza
-                una consulta en <span className="font-medium text-slate-200">Copiloto IA</span>{' '}
-                para observar la telemetría en vivo.
+                <span className="font-medium text-slate-200">Auditoría</span> o realiza una
+                consulta en <span className="font-medium text-slate-200">Copiloto IA</span> para
+                observar la telemetría en vivo.
               </p>
             </section>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Gráfica 1: Distribución Model Routing */}
               <section
                 aria-labelledby="chart-routing-heading"
-                className="finops-card p-5 sm:p-6"
+                className="finops-card p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
                   <div>
@@ -644,7 +639,7 @@ export function AwsTelemetryView({
 
                 <div className="mt-5 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
                   <div className="lg:col-span-5">
-                    <div className="h-[280px] w-full">
+                    <div className="relative h-[280px] w-full">
                       <ResponsiveContainer width="100%" height={280} minWidth={0}>
                         <PieChart>
                           <Pie
@@ -653,8 +648,8 @@ export function AwsTelemetryView({
                             nameKey="label"
                             cx="50%"
                             cy="50%"
-                            innerRadius={56}
-                            outerRadius={88}
+                            innerRadius={62}
+                            outerRadius={94}
                             paddingAngle={3}
                             stroke="#0B1120"
                             strokeWidth={2}
@@ -666,64 +661,93 @@ export function AwsTelemetryView({
                           <Tooltip content={<RoutingTooltip />} />
                         </PieChart>
                       </ResponsiveContainer>
+
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                      >
+                        <span className="font-mono font-mono-nums text-2xl font-semibold tracking-tight tabular-nums text-slate-50">
+                          {formatTokenCount(totalRoutingEvents)}
+                        </span>
+                        <span className="text-xs font-medium text-slate-400">
+                          {totalRoutingEvents === 1 ? 'evento' : 'eventos'}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="space-y-3 lg:col-span-7">
-                    {routingData.map((slice) => (
-                      <div
-                        key={slice.key}
-                        className="finops-card-elevated flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="h-3 w-3 shrink-0 rounded-full"
-                            style={{ backgroundColor: slice.fill }}
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <p className="text-sm font-medium text-slate-100">{slice.label}</p>
-                            <p className="font-mono text-xs tabular-nums text-slate-400">
-                              {slice.count}{' '}
-                              {slice.count === 1 ? 'invocación' : 'invocaciones'} ·{' '}
-                              {formatTokenCount(slice.tokens)} tokens
-                            </p>
-                          </div>
-                        </div>
+                  <div className="lg:col-span-7">
+                    <ul className="divide-y divide-border-subtle">
+                      {routingData.map((slice) => {
+                        const barWidthPct = Math.min(100, Math.max(2, slice.percentage));
 
-                        <div className="flex items-center gap-4 text-right">
-                          <div>
-                            <p className="font-mono text-sm font-semibold tabular-nums text-slate-100">
-                              {slice.percentage.toFixed(1)}%
-                            </p>
-                            <p className="font-mono text-xs tabular-nums text-slate-400">
-                              {slice.savedUsd > 0 && slice.costUsd === 0 ? (
-                                <span className="text-status-ok">
-                                  Ahorro {formatAiCostUsd(slice.savedUsd)}
+                        return (
+                          <li
+                            key={slice.key}
+                            className="space-y-2 py-3.5 first:pt-0 last:pb-0"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: slice.fill }}
+                                  aria-hidden="true"
+                                />
+                                <span className="text-sm font-medium text-slate-100">
+                                  {slice.label}
                                 </span>
-                              ) : (
-                                <>
-                                  Costo {formatAiCostUsd(slice.costUsd)}
-                                  {slice.savedUsd > 0
-                                    ? ` · Ahorro ${formatAiCostUsd(slice.savedUsd)}`
-                                    : ''}
-                                </>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                              </div>
+                              <span className="font-mono text-sm font-semibold tabular-nums text-slate-100">
+                                {slice.percentage.toFixed(1)}%
+                              </span>
+                            </div>
+
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
+                              <div
+                                className="h-full rounded-full transition-all motion-reduce:transition-none"
+                                style={{
+                                  width: `${barWidthPct}%`,
+                                  backgroundColor: slice.fill,
+                                }}
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-slate-400">
+                              <span>
+                                {slice.count}{' '}
+                                {slice.count === 1 ? 'invocación' : 'invocaciones'} ·{' '}
+                                {formatTokenCount(slice.tokens)} tokens
+                              </span>
+
+                              <span>
+                                {slice.savedUsd > 0 && slice.costUsd === 0 ? (
+                                  <span className="text-status-ok">
+                                    Ahorro {formatAiCostUsd(slice.savedUsd)}
+                                  </span>
+                                ) : (
+                                  <>
+                                    Costo {formatAiCostUsd(slice.costUsd)}
+                                    {slice.savedUsd > 0
+                                      ? ` · Ahorro ${formatAiCostUsd(slice.savedUsd)}`
+                                      : ''}
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
                 </div>
               </section>
 
               {/* Gráficas 2 y 3: Latencias + Costo vs Ahorro */}
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
                 {/* Gráfica 2: Latencias por Operación */}
                 <section
                   aria-labelledby="chart-latency-heading"
-                  className="finops-card p-5 sm:p-6"
+                  className="finops-card p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
                     <div>
@@ -768,7 +792,7 @@ export function AwsTelemetryView({
                         />
                         <XAxis
                           dataKey="label"
-                          tick={{ fill: '#94A3B8', fontSize: 11 }}
+                          tick={AXIS_TICK_STYLE}
                           axisLine={{ stroke: '#1F2937' }}
                           tickLine={false}
                           interval={0}
@@ -777,7 +801,7 @@ export function AwsTelemetryView({
                           tickFormatter={formatCompactOperationTick}
                         />
                         <YAxis
-                          tick={{ fill: '#94A3B8', fontSize: 11 }}
+                          tick={AXIS_TICK_STYLE}
                           axisLine={false}
                           tickLine={false}
                           width={64}
@@ -809,7 +833,7 @@ export function AwsTelemetryView({
                 {/* Gráfica 3: Comparativa Costo IA vs Ahorro por Deduplicación */}
                 <section
                   aria-labelledby="chart-cost-savings-heading"
-                  className="finops-card p-5 sm:p-6"
+                  className="finops-card p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
                     <div>
@@ -817,7 +841,7 @@ export function AwsTelemetryView({
                         id="chart-cost-savings-heading"
                         className="text-sm font-semibold text-slate-100 sm:text-base"
                       >
-                        Comparativa Costo IA vs. Ahorro por Deduplicación (USD)
+                        Costo IA vs. Ahorro por Deduplicación (USD)
                       </h2>
                       <p className="mt-1 text-xs text-slate-400">
                         Consumo real acumulado frente al gasto evitado por caché SHA-256.
@@ -854,7 +878,7 @@ export function AwsTelemetryView({
                         />
                         <XAxis
                           dataKey="label"
-                          tick={{ fill: '#94A3B8', fontSize: 11 }}
+                          tick={AXIS_TICK_STYLE}
                           axisLine={{ stroke: '#1F2937' }}
                           tickLine={false}
                           interval={0}
@@ -863,7 +887,7 @@ export function AwsTelemetryView({
                           tickFormatter={formatCompactOperationTick}
                         />
                         <YAxis
-                          tick={{ fill: '#94A3B8', fontSize: 11 }}
+                          tick={AXIS_TICK_STYLE}
                           axisLine={false}
                           tickLine={false}
                           width={74}
@@ -897,63 +921,54 @@ export function AwsTelemetryView({
         </>
       )}
 
-      {/* Sección inferior: Resumen Visual de los 11 Servicios AWS Integrados */}
-      <section aria-labelledby="aws-services-heading" className="finops-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-4">
+      {/* Sección inferior: Arquitectura de 11 Servicios AWS Integrados */}
+      <section aria-labelledby="aws-services-heading" className="finops-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
           <div>
             <h2
               id="aws-services-heading"
               className="text-sm font-semibold text-slate-100 sm:text-base"
             >
-              Resumen Visual de los 11 Servicios AWS Integrados
+              Arquitectura de 11 Servicios AWS Integrados
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              Arquitectura serverless orientada a eventos sobre AWS Amplify Gen 2 con conteos en
-              vivo de documentos y telemetría.
+              Topología serverless orientada a eventos sobre AWS Amplify Gen 2 con métricas en vivo.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="badge-neutral font-mono tabular-nums">us-east-1</span>
-            <span className="badge-ok font-mono tabular-nums">
-              {awsServices.length} servicios integrados
-            </span>
-          </div>
+          <span className="badge-ok font-mono tabular-nums">
+            {awsServices.length} servicios activos
+          </span>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px bg-border-subtle sm:grid-cols-2 lg:grid-cols-3">
           {awsServices.map((service) => (
             <article
               key={service.id}
-              className="finops-card-elevated flex flex-col justify-between p-4 transition-colors hover:border-slate-600"
+              className="flex flex-col justify-between bg-surface p-4 transition-colors hover:bg-surface-elevated/45"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface">
-                      {renderServiceIcon(service.id)}
-                    </span>
+                    {renderServiceIcon(service.id)}
                     <div>
                       <h3 className="text-sm font-semibold text-slate-100">{service.name}</h3>
-                      <p className="text-[11px] font-medium text-slate-400">
-                        {service.category}
-                      </p>
+                      <p className="text-xs text-slate-400">{service.category}</p>
                     </div>
                   </div>
-                  <span className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-400">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-400">
                     #{formatServiceIndex(service.index)}
                   </span>
                 </div>
 
-                <p className="mt-3 text-xs leading-relaxed text-slate-300">{service.role}</p>
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-300">{service.role}</p>
               </div>
 
-              <div className="mt-3 border-t border-border-subtle pt-2.5">
-                <p className="font-mono text-[11px] font-medium tabular-nums text-accent-cyan">
-                  {service.liveMetricLabel}
-                </p>
-              </div>
+              <p className="mt-3 font-mono text-[11px] font-medium tabular-nums text-accent-cyan">
+                {service.liveMetricLabel}
+              </p>
             </article>
           ))}
+          <div aria-hidden="true" className="hidden bg-surface/75 sm:block" />
         </div>
       </section>
     </div>

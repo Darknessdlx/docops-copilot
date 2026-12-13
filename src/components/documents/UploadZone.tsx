@@ -317,161 +317,135 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
   return (
     <section
       aria-labelledby="upload-zone-heading"
-      className="finops-card flex h-full flex-col justify-between gap-4 p-5"
+      className="finops-card flex flex-col gap-3.5 p-4 sm:p-5"
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10 text-accent-cyan">
-              <UploadCloud className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 id="upload-zone-heading" className="text-base font-semibold text-slate-50">
-                Carga Real a Amazon S3
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Registra en AWS AppSync y dispara EventBridge, Textract y Amazon Bedrock.
-              </p>
-            </div>
-          </div>
-
-          <span className="badge-cyan">S3 + EventBridge</span>
-        </div>
-
-        <div className="space-y-2">
-          <span className="block text-xs font-medium text-slate-300">
-            Clasificación del documento a cargar
-          </span>
-          <div
-            role="radiogroup"
-            aria-label="Tipo de documento"
-            className="grid grid-cols-1 gap-2 rounded-xl border border-border-subtle bg-canvas/90 p-1.5 sm:grid-cols-2"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={documentType === 'INVOICE'}
-              disabled={disabled}
-              onClick={() => setDocumentType('INVOICE')}
-              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                documentType === 'INVOICE'
-                  ? 'border-accent-cyan/45 bg-surface-elevated text-slate-50 shadow-sm'
-                  : 'border-transparent text-slate-400 hover:bg-surface/60 hover:text-slate-200'
-              }`}
-            >
-              <Receipt
-                className={`h-4 w-4 shrink-0 ${
-                  documentType === 'INVOICE' ? 'text-accent-cyan' : 'text-slate-500'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold">Factura / Recibo</span>
-                <span className="block truncate text-[11px] text-slate-400">
-                  AnalyzeExpense + cruce vs. contrato
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={documentType === 'CONTRACT'}
-              disabled={disabled}
-              onClick={() => setDocumentType('CONTRACT')}
-              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                documentType === 'CONTRACT'
-                  ? 'border-accent-indigo/45 bg-surface-elevated text-slate-50 shadow-sm'
-                  : 'border-transparent text-slate-400 hover:bg-surface/60 hover:text-slate-200'
-              }`}
-            >
-              <FileText
-                className={`h-4 w-4 shrink-0 ${
-                  documentType === 'CONTRACT' ? 'text-accent-indigo' : 'text-slate-500'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold">Contrato</span>
-                <span className="block truncate text-[11px] text-slate-400">
-                  DetectText + tope mensual y cláusulas
-                </span>
-              </span>
-            </button>
-          </div>
+      {/* Cabecera compacta en una sola fila */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <UploadCloud className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
+          <h2 id="upload-zone-heading" className="text-sm font-semibold text-slate-50">
+            Cargar Documento
+          </h2>
         </div>
 
         <div
-          onDragEnter={handleDragEnter}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={`rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
-            disabled
-              ? 'border-border-subtle bg-canvas/40 opacity-60'
-              : isDragging
-                ? 'border-accent-cyan bg-accent-cyan/10'
-                : 'border-border-strong bg-canvas/70 hover:border-accent-cyan/50'
-          }`}
+          role="radiogroup"
+          aria-label="Tipo de documento"
+          className="inline-flex items-center rounded-lg border border-border-subtle bg-canvas p-0.5"
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-            multiple
+          <button
+            type="button"
+            role="radio"
+            aria-checked={documentType === 'INVOICE'}
             disabled={disabled}
-            onChange={handleFileInputChange}
-            className="sr-only"
-            aria-label="Seleccionar archivos PDF, PNG o JPG"
-          />
-
-          <div className="mx-auto flex max-w-md flex-col items-center gap-2.5">
-            <div
-              className={`flex h-11 w-11 items-center justify-center rounded-full border ${
-                isDragging
-                  ? 'border-accent-cyan bg-accent-cyan/20 text-accent-cyan'
-                  : 'border-border-strong bg-surface-elevated text-slate-300'
+            onClick={() => setDocumentType('INVOICE')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+              documentType === 'INVOICE'
+                ? 'border-accent-cyan/45 bg-surface-elevated text-slate-50'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Receipt
+              className={`h-3.5 w-3.5 shrink-0 ${
+                documentType === 'INVOICE' ? 'text-accent-cyan' : 'text-slate-400'
               }`}
-            >
-              <UploadCloud className="h-5 w-5" aria-hidden="true" />
-            </div>
+              aria-hidden="true"
+            />
+            <span>Factura / Recibo</span>
+          </button>
 
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-slate-100">
-                {isDragging
-                  ? 'Suelta tus archivos aquí para iniciar la auditoría'
-                  : 'Arrastra facturas o contratos aquí'}
-              </p>
-              <p className="text-xs text-slate-400">
-                Formatos admitidos: <span className="font-mono text-slate-200">PDF, PNG o JPG</span>{' '}
-                hasta <span className="font-mono tabular-nums text-slate-200">{MAX_MB_LABEL}</span>
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => fileInputRef.current?.click()}
-              className="mt-1 inline-flex items-center gap-2 rounded-lg border border-accent-cyan/40 bg-accent-cyan/15 px-4 py-2 text-xs font-semibold text-sky-100 transition-colors hover:bg-accent-cyan/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Seleccionar archivos</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={documentType === 'CONTRACT'}
+            disabled={disabled}
+            onClick={() => setDocumentType('CONTRACT')}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+              documentType === 'CONTRACT'
+                ? 'border-accent-indigo/45 bg-surface-elevated text-slate-50'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <FileText
+              className={`h-3.5 w-3.5 shrink-0 ${
+                documentType === 'CONTRACT' ? 'text-accent-indigo' : 'text-slate-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span>Contrato</span>
+          </button>
         </div>
       </div>
 
+      {/* Dropzone horizontal delgado */}
+      <div
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`flex flex-col gap-3 rounded-lg border border-dashed px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+          disabled
+            ? 'border-border-subtle bg-canvas/40 opacity-60'
+            : isDragging
+              ? 'border-accent-cyan bg-accent-cyan/10'
+              : 'border-border-strong bg-canvas/70 hover:border-accent-cyan/50'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+          multiple
+          disabled={disabled}
+          onChange={handleFileInputChange}
+          className="sr-only"
+          aria-label="Seleccionar archivos PDF, PNG o JPG"
+        />
+
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+              isDragging
+                ? 'border-accent-cyan/60 bg-accent-cyan/15 text-accent-cyan'
+                : 'border-border-subtle bg-surface-elevated text-slate-300'
+            }`}
+          >
+            <UploadCloud className="h-4 w-4" aria-hidden="true" />
+          </span>
+
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-slate-100">
+              {isDragging ? 'Suelta aquí para auditar en AWS' : 'Arrastra PDF, PNG o JPG'}
+            </p>
+            <p className="text-xs text-slate-400">
+              Máx. <span className="font-mono font-mono-nums tabular-nums text-slate-300">{MAX_MB_LABEL}</span> · Pipeline AWS automático
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-accent-cyan/40 bg-accent-cyan/15 px-3.5 py-2 text-xs font-semibold text-sky-100 transition-colors hover:bg-accent-cyan/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <UploadCloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Seleccionar archivos</span>
+        </button>
+      </div>
+
+      {/* Cola de cargas activa */}
       {queueItems.length > 0 ? (
-        <div className="space-y-2.5 border-t border-border-subtle pt-3">
+        <div className="space-y-2 border-t border-border-subtle pt-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium text-slate-300">
               Cola de carga ({queueItems.length})
             </p>
             {hasClearableItems ? (
               <button
                 type="button"
                 onClick={handleClearCompleted}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1 text-[11px] font-medium text-slate-300 transition-colors hover:border-slate-500 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-border-subtle bg-canvas px-2.5 py-1 text-[11px] font-medium text-slate-300 transition-colors hover:border-border-strong hover:text-white cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" aria-hidden="true" />
                 <span>Limpiar finalizados</span>
@@ -479,7 +453,7 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
             ) : null}
           </div>
 
-          <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+          <ul className="max-h-52 divide-y divide-border-subtle overflow-y-auto pr-1">
             {queueItems.map((item) => {
               const isBusy =
                 item.status === 'VALIDATING' ||
@@ -487,17 +461,14 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
                 item.status === 'UPLOADING';
 
               return (
-                <li
-                  key={item.queueId}
-                  className="rounded-lg border border-border-subtle bg-surface-elevated/80 p-3"
-                >
+                <li key={item.queueId} className="py-2.5 first:pt-1 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-slate-100" title={item.fileName}>
+                      <p className="truncate text-xs font-medium text-slate-100" title={item.fileName}>
                         {item.fileName}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                        <span className="font-mono tabular-nums">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                        <span className="font-mono font-mono-nums tabular-nums">
                           {formatReadableFileSize(item.fileSize)}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -508,7 +479,7 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
                     <div className="flex items-center gap-2">
                       <span className={getQueueStatusBadgeClass(item.status)}>
                         {isBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" />
                         ) : item.status === 'SUBMITTED' ? (
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                         ) : (
@@ -517,7 +488,7 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
                         <span>{getQueueStatusLabel(item.status)}</span>
                       </span>
 
-                      <span className="w-10 text-right font-mono text-[11px] font-medium tabular-nums text-slate-300">
+                      <span className="w-10 text-right font-mono font-mono-nums text-[11px] font-medium tabular-nums text-slate-300">
                         {item.progressPercent}%
                       </span>
                     </div>
@@ -532,7 +503,7 @@ export function UploadZone({ uploadedByEmail, disabled = false }: UploadZoneProp
                     className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas"
                   >
                     <div
-                      className={`h-full transition-all duration-200 ${
+                      className={`h-full motion-safe:transition-all motion-safe:duration-200 ${
                         item.status === 'ERROR'
                           ? 'bg-status-critical'
                           : item.status === 'SUBMITTED'

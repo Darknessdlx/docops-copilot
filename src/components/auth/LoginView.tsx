@@ -229,78 +229,75 @@ export function LoginView(): ReactElement {
   };
 
   return (
-    <main className="relative min-h-screen bg-canvas text-slate-100 flex items-center justify-center px-4 py-8 sm:px-6 lg:px-8 overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_18%,rgba(56,189,248,0.10),transparent_42%),radial-gradient(circle_at_85%_82%,rgba(99,102,241,0.12),transparent_44%)]"
-      />
-
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <main className="flex min-h-screen items-center justify-center px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
+      <div className="grid w-full max-w-5xl grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <section
           aria-label="Información de arquitectura DocOps Copilot"
-          className="lg:col-span-5 finops-card p-6 sm:p-8 flex flex-col justify-between gap-6"
+          className="finops-card flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-5"
         >
           <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10 text-accent-cyan">
-                <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent-cyan/30 bg-accent-cyan/10 text-accent-cyan">
+                  <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-slate-50">
+                  DocOps Copilot
+                </span>
               </div>
-              <div>
-                <p className="font-mono text-xs font-medium tracking-wider uppercase text-accent-cyan">
-                  DocOps Copilot · us-east-1
-                </p>
-                <p className="text-xs text-slate-400">Consola FinOps y Auditoría Contractual</p>
-              </div>
+              <span className="whitespace-nowrap rounded-md border border-border-strong bg-surface-elevated px-2 py-0.5 font-mono-nums text-[11px] font-medium text-accent-cyan">
+                us-east-1
+              </span>
             </div>
 
             <div className="space-y-2.5">
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-50 leading-tight">
+              <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-50 sm:text-[1.75rem]">
                 Auditoría Financiera y Contractual Autónoma
               </h1>
-              <p className="text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm leading-relaxed text-slate-300">
                 Detecta sobrecobros respecto a contratos vigentes, intercepta facturas duplicadas
                 antes de gastar recursos de IA y consulta tu cartera con citas verificables sobre{' '}
                 <span className="font-medium text-slate-100">AWS Amplify Gen 2</span>.
               </p>
             </div>
 
-            <ul className="space-y-3 pt-1">
-              <li className="finops-card-elevated p-3.5 flex items-start gap-3">
-                <Sparkles className="h-4 w-4 text-status-ok shrink-0 mt-0.5" aria-hidden="true" />
+            <ul className="divide-y divide-border-subtle border-t border-border-subtle">
+              <li className="flex items-start gap-3 py-3.5">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
                 <div>
                   <p className="text-xs font-semibold text-slate-100">
                     Deduplicación SHA-256 + Amazon Textract
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
                     Consulta el índice en DynamoDB antes de ejecutar OCR o LLM y extrae cifras de
                     facturas y contratos sin alucinaciones aritméticas.
                   </p>
                 </div>
               </li>
 
-              <li className="finops-card-elevated p-3.5 flex items-start gap-3">
-                <Lock className="h-4 w-4 text-accent-cyan shrink-0 mt-0.5" aria-hidden="true" />
+              <li className="flex items-start gap-3 py-3.5">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
                 <div>
                   <p className="text-xs font-semibold text-slate-100">
                     Amazon Bedrock (Nova Lite + Nova Pro)
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    Model Routing en <span className="font-mono">us-east-1</span> para cruce
-                    Contrato vs. Factura, fallback PDF multipágina y Copiloto IA grounded.
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                    Model Routing en <span className="font-mono text-slate-300">us-east-1</span>{' '}
+                    para cruce Contrato vs. Factura, fallback PDF multipágina y Copiloto IA grounded.
                   </p>
                 </div>
               </li>
 
-              <li className="finops-card-elevated p-3.5 flex items-start gap-3">
+              <li className="flex items-start gap-3 pt-3.5">
                 <ShieldCheck
-                  className="h-4 w-4 text-accent-indigo shrink-0 mt-0.5"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300"
                   aria-hidden="true"
                 />
                 <div>
                   <p className="text-xs font-semibold text-slate-100">
                     Control RBAC Cognito + AWS AppSync
                   </p>
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
                     Suscripciones en vivo y autorización estricta en servidor para el grupo{' '}
                     <span className="font-mono text-slate-200">FINANCE_APPROVER</span>.
                   </p>
@@ -309,22 +306,22 @@ export function LoginView(): ReactElement {
             </ul>
           </div>
 
-          <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4 font-mono text-[11px] text-slate-400">
             <span>Cognito · S3 · EventBridge · Textract</span>
-            <span className="text-slate-500">Bedrock · AppSync · SNS</span>
+            <span>Bedrock · AppSync · SNS</span>
           </div>
         </section>
 
         <section
           aria-label="Autenticación de usuario"
-          className="lg:col-span-7 finops-card p-6 sm:p-8 flex flex-col justify-between gap-6"
+          className="finops-card flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-7"
         >
           <div className="space-y-5">
             {mode !== 'confirm' ? (
               <div
                 role="tablist"
                 aria-label="Modo de acceso"
-                className="grid grid-cols-2 gap-2 rounded-lg bg-canvas p-1 border border-border-subtle"
+                className="grid grid-cols-2 gap-1.5 rounded-lg border border-border-subtle bg-canvas p-1"
               >
                 <button
                   type="button"
@@ -332,10 +329,10 @@ export function LoginView(): ReactElement {
                   aria-selected={mode === 'login'}
                   onClick={() => switchMode('login')}
                   disabled={isBusy}
-                  className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                     mode === 'login'
-                      ? 'bg-surface-elevated text-slate-50 border border-border-strong shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      ? 'border-border-strong bg-surface-elevated text-slate-50'
+                      : 'border-transparent text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <Lock className="h-4 w-4" aria-hidden="true" />
@@ -348,10 +345,10 @@ export function LoginView(): ReactElement {
                   aria-selected={mode === 'signup'}
                   onClick={() => switchMode('signup')}
                   disabled={isBusy}
-                  className={`flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                  className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                     mode === 'signup'
-                      ? 'bg-surface-elevated text-slate-50 border border-border-strong shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      ? 'border-border-strong bg-surface-elevated text-slate-50'
+                      : 'border-transparent text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -359,7 +356,7 @@ export function LoginView(): ReactElement {
                 </button>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+              <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent-cyan/30 bg-accent-cyan/10 text-accent-cyan">
                     <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -376,7 +373,7 @@ export function LoginView(): ReactElement {
                   type="button"
                   onClick={() => switchMode('login')}
                   disabled={isBusy}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-accent-cyan transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 transition-colors hover:text-accent-cyan cursor-pointer disabled:opacity-50"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Volver</span>
@@ -390,7 +387,7 @@ export function LoginView(): ReactElement {
                 className="flex items-start gap-2.5 rounded-lg border border-status-critical/40 bg-status-critical/10 px-3.5 py-3 text-xs text-rose-200"
               >
                 <AlertCircle
-                  className="h-4 w-4 text-status-critical shrink-0 mt-0.5"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-status-critical"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{errorMessage}</span>
@@ -403,7 +400,7 @@ export function LoginView(): ReactElement {
                 className="flex items-start gap-2.5 rounded-lg border border-status-ok/40 bg-status-ok/10 px-3.5 py-3 text-xs text-emerald-200"
               >
                 <CheckCircle2
-                  className="h-4 w-4 text-status-ok shrink-0 mt-0.5"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-status-ok"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{statusMessage}</span>
@@ -416,7 +413,7 @@ export function LoginView(): ReactElement {
                   <h2 className="text-lg font-semibold text-slate-100">
                     Acceso a la Consola FinOps
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="mt-0.5 text-xs text-slate-400">
                     Ingresa con tu cuenta de Amazon Cognito para acceder a la bandeja en vivo.
                   </p>
                 </div>
@@ -427,7 +424,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Mail
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -440,7 +437,7 @@ export function LoginView(): ReactElement {
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="operador@empresa.com"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -454,7 +451,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Lock
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -467,7 +464,7 @@ export function LoginView(): ReactElement {
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Ingresa tu contraseña"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                     <button
                       type="button"
@@ -488,7 +485,7 @@ export function LoginView(): ReactElement {
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-accent-indigo hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent-indigo px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {pendingAction === 'login' ? (
                     <>
@@ -509,7 +506,7 @@ export function LoginView(): ReactElement {
               <form onSubmit={handleSignUpSubmit} className="space-y-4">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-100">Crear Cuenta en Cognito</h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="mt-0.5 text-xs text-slate-400">
                     Al confirmar tu correo, el trigger automático asignará el rol base{' '}
                     <span className="font-mono text-slate-200">OPERATOR</span>.
                   </p>
@@ -521,7 +518,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Mail
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -534,7 +531,7 @@ export function LoginView(): ReactElement {
                       value={signUpEmail}
                       onChange={(e) => setSignUpEmail(e.target.value)}
                       placeholder="analista@empresa.com"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -548,7 +545,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Lock
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -562,7 +559,7 @@ export function LoginView(): ReactElement {
                       value={signUpPassword}
                       onChange={(e) => setSignUpPassword(e.target.value)}
                       placeholder="Mínimo 8 caracteres seguros"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                     <button
                       type="button"
@@ -592,7 +589,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Lock
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -606,7 +603,7 @@ export function LoginView(): ReactElement {
                       value={signUpConfirmPassword}
                       onChange={(e) => setSignUpConfirmPassword(e.target.value)}
                       placeholder="Repite la contraseña"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                     <button
                       type="button"
@@ -631,7 +628,7 @@ export function LoginView(): ReactElement {
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-accent-indigo hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent-indigo px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {pendingAction === 'signup' ? (
                     <>
@@ -659,7 +656,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <Mail
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -672,7 +669,7 @@ export function LoginView(): ReactElement {
                       value={confirmEmail}
                       onChange={(e) => setConfirmEmail(e.target.value)}
                       placeholder="correo@empresa.com"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -683,7 +680,7 @@ export function LoginView(): ReactElement {
                   </label>
                   <div className="relative">
                     <KeyRound
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
                     />
                     <input
@@ -697,16 +694,16 @@ export function LoginView(): ReactElement {
                       value={confirmationCode}
                       onChange={(e) => setConfirmationCode(e.target.value)}
                       placeholder="000000"
-                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 font-mono text-sm tracking-widest text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none disabled:opacity-60"
+                      className="w-full rounded-lg border border-border-strong bg-canvas py-2.5 pl-9 pr-3 font-mono-nums text-sm tracking-widest text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan disabled:opacity-60"
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="flex flex-col gap-2.5 sm:flex-row">
                   <button
                     type="submit"
                     disabled={isBusy}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-accent-indigo hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent-indigo px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingAction === 'confirm' ? (
                       <>
@@ -725,7 +722,7 @@ export function LoginView(): ReactElement {
                     type="button"
                     onClick={handleResendCode}
                     disabled={isBusy}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated hover:border-accent-cyan/50 px-4 py-2.5 text-xs font-medium text-slate-200 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-accent-cyan/50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {pendingAction === 'resend' ? (
                       <>
@@ -745,39 +742,41 @@ export function LoginView(): ReactElement {
           </div>
 
           {hasAnyDemoAccount && (
-            <div className="pt-5 border-t border-border-subtle space-y-3">
+            <div className="space-y-3 border-t border-border-subtle pt-5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-accent-cyan">
+                  <h3 className="text-xs font-semibold text-slate-100">
                     Acceso Rápido para Evaluadores
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="mt-0.5 text-[11px] text-slate-400">
                     Inicio de sesión real contra Amazon Cognito para validar permisos RBAC en
                     AppSync.
                   </p>
                 </div>
-                <span className="badge-cyan">Cognito RBAC</span>
+                <span className="badge-cyan shrink-0">Cognito RBAC</span>
               </div>
 
               <div
-                className={`grid grid-cols-1 gap-3 ${
-                  operatorDemo !== null && financeDemo !== null ? 'sm:grid-cols-2' : ''
+                className={`divide-y divide-border-subtle rounded-lg border border-border-subtle bg-canvas/60 ${
+                  operatorDemo !== null && financeDemo !== null
+                    ? 'sm:grid sm:grid-cols-2 sm:divide-x sm:divide-y-0'
+                    : ''
                 }`}
               >
                 {operatorDemo !== null && (
-                  <div className="finops-card-elevated p-3.5 flex flex-col justify-between gap-3">
+                  <div className="flex flex-col justify-between gap-2.5 p-3.5">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100">
                           <UserCheck className="h-3.5 w-3.5 text-accent-cyan" aria-hidden="true" />
                           <span>{getRoleLabel('OPERATOR')}</span>
                         </span>
-                        <span className="badge-neutral">OPERATOR</span>
+                        <span className="font-mono text-[10px] text-slate-400">OPERATOR</span>
                       </div>
-                      <p className="font-mono text-[11px] text-slate-400 truncate">
+                      <p className="truncate font-mono text-[11px] text-slate-400">
                         {operatorDemo.email}
                       </p>
-                      <p className="text-[11px] text-slate-400 leading-snug">
+                      <p className="text-[11px] leading-snug text-slate-400">
                         Carga a S3, Kit Demo y Copiloto. Sin permiso de aprobación en AppSync.
                       </p>
                     </div>
@@ -786,7 +785,7 @@ export function LoginView(): ReactElement {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDemoSignIn('demo-operator', operatorDemo)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-accent-cyan/40 bg-accent-cyan/10 hover:bg-accent-cyan/20 px-3 py-2 text-xs font-semibold text-sky-200 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-accent-cyan/35 bg-accent-cyan/10 px-3 py-1.5 text-xs font-medium text-sky-200 transition-colors hover:bg-accent-cyan/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {pendingAction === 'demo-operator' ? (
                         <>
@@ -804,7 +803,7 @@ export function LoginView(): ReactElement {
                 )}
 
                 {financeDemo !== null && (
-                  <div className="finops-card-elevated p-3.5 flex flex-col justify-between gap-3">
+                  <div className="flex flex-col justify-between gap-2.5 p-3.5">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100">
@@ -814,12 +813,14 @@ export function LoginView(): ReactElement {
                           />
                           <span>{getRoleLabel('FINANCE_APPROVER')}</span>
                         </span>
-                        <span className="badge-ok">FINANCE_APPROVER</span>
+                        <span className="font-mono text-[10px] text-status-ok">
+                          FINANCE_APPROVER
+                        </span>
                       </div>
-                      <p className="font-mono text-[11px] text-slate-400 truncate">
+                      <p className="truncate font-mono text-[11px] text-slate-400">
                         {financeDemo.email}
                       </p>
-                      <p className="text-[11px] text-slate-400 leading-snug">
+                      <p className="text-[11px] leading-snug text-slate-400">
                         Acceso completo: aprueba o rechaza documentos con bitácora y alertas SNS.
                       </p>
                     </div>
@@ -828,7 +829,7 @@ export function LoginView(): ReactElement {
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDemoSignIn('demo-finance', financeDemo)}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-status-ok/40 bg-status-ok/10 hover:bg-status-ok/20 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-status-ok/35 bg-status-ok/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:bg-status-ok/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {pendingAction === 'demo-finance' ? (
                         <>

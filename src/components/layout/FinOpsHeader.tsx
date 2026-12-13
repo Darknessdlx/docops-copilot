@@ -33,7 +33,7 @@ interface NavTabItem {
 const NAV_TABS: readonly NavTabItem[] = [
   {
     id: 'audit',
-    label: 'Bandeja de Auditoría',
+    label: 'Auditoría',
     icon: ClipboardCheck,
   },
   {
@@ -64,7 +64,8 @@ export function FinOpsHeader({
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const isFinanceApprover = role === 'FINANCE_APPROVER';
-  const roleLabel = getRoleLabel(role);
+  const compactRoleLabel = isFinanceApprover ? 'Aprobador Finanzas' : 'Operador';
+  const fullRoleLabel = getRoleLabel(role);
 
   const handleSignOutClick = async () => {
     if (isSigningOut) {
@@ -79,54 +80,27 @@ export function FinOpsHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-indigo/35 bg-accent-indigo/15">
-              <Layers className="h-5 w-5 text-accent-indigo" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-semibold tracking-tight text-slate-50">
-                  DocOps Copilot
-                </span>
-                <span className="rounded-md border border-border-strong bg-surface-elevated px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent-cyan">
-                  us-east-1
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Auditoría Financiera y Contractual PyME
-              </p>
-            </div>
+    <header className="sticky top-0 z-30 border-b border-border-subtle bg-[#0B1120]/85 backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-2.5 sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0">
+        {/* Marca izquierda */}
+        <div className="order-1 flex shrink-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent-indigo/35 bg-accent-indigo/15">
+            <Layers className="h-4 w-4 text-accent-indigo" aria-hidden="true" />
           </div>
-
-          <div className="flex items-center gap-2 lg:hidden">
-            {hasSyncError ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-status-warn/35 bg-status-warn/10 px-2.5 py-1 text-xs font-medium text-status-warn">
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                Error AppSync
-              </span>
-            ) : isSynced ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-status-ok/35 bg-status-ok/10 px-2.5 py-1 text-xs font-medium text-status-ok">
-                <span
-                  className="h-2 w-2 rounded-full bg-status-ok motion-safe:animate-pulse"
-                  aria-hidden="true"
-                />
-                En vivo · AppSync
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-cyan/35 bg-accent-cyan/10 px-2.5 py-1 text-xs font-medium text-accent-cyan">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Sincronizando...
-              </span>
-            )}
+          <div className="flex items-center gap-2">
+            <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-slate-50">
+              DocOps Copilot
+            </span>
+            <span className="hidden whitespace-nowrap rounded-md border border-border-strong bg-surface-elevated px-2 py-0.5 font-mono-nums text-[11px] font-medium text-accent-cyan sm:inline-flex">
+              us-east-1
+            </span>
           </div>
         </div>
 
+        {/* Navegación principal (fila 2 en < lg, centrada en lg+) */}
         <nav
           aria-label="Navegación principal"
-          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border-subtle bg-canvas/80 p-1"
+          className="order-3 flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-border-subtle bg-surface/90 p-1 lg:order-2 lg:w-auto lg:shrink-0 lg:overflow-visible"
         >
           {NAV_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -139,14 +113,14 @@ export function FinOpsHeader({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelectView(tab.id)}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 sm:flex-initial sm:text-sm ${
+                className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer lg:flex-initial xl:px-3 ${
                   isActive
-                    ? 'border border-accent-cyan/35 bg-surface-elevated text-slate-50 shadow-sm'
-                    : 'border border-transparent text-slate-400 hover:bg-surface-elevated/60 hover:text-slate-100'
+                    ? 'border-border-strong bg-surface-elevated text-slate-50'
+                    : 'border-transparent text-slate-400 hover:bg-surface-elevated/60 hover:text-slate-100'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${
+                  className={`h-3.5 w-3.5 shrink-0 ${
                     isActive ? 'text-accent-cyan' : 'text-slate-400'
                   }`}
                   aria-hidden="true"
@@ -154,7 +128,7 @@ export function FinOpsHeader({
                 <span className="whitespace-nowrap">{tab.label}</span>
                 {showPendingBadge ? (
                   <span
-                    className="inline-flex min-w-5 items-center justify-center rounded-full border border-status-warn/40 bg-status-warn/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-status-warn"
+                    className="inline-flex min-w-4 items-center justify-center rounded-full border border-status-warn/40 bg-status-warn/15 px-1.5 py-0.5 font-mono-nums text-[10px] font-semibold leading-none text-status-warn"
                     aria-label={`${pendingCount} pendientes de aprobación`}
                   >
                     {pendingCount}
@@ -165,52 +139,59 @@ export function FinOpsHeader({
           })}
         </nav>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 lg:justify-end">
-          <div className="hidden items-center lg:flex">
-            {hasSyncError ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-status-warn/35 bg-status-warn/10 px-2.5 py-1 text-xs font-medium text-status-warn">
-                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                Error AppSync
-              </span>
-            ) : isSynced ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-status-ok/35 bg-status-ok/10 px-2.5 py-1 text-xs font-medium text-status-ok">
-                <span
-                  className="h-2 w-2 rounded-full bg-status-ok motion-safe:animate-pulse"
-                  aria-hidden="true"
-                />
-                En vivo · AppSync
-              </span>
+        {/* Controles derechos */}
+        <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
+          {hasSyncError ? (
+            <span
+              title="Error en la sincronización en vivo con AWS AppSync"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-status-critical/35 bg-status-critical/10 px-2.5 py-1 text-xs font-medium text-rose-300"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-status-critical" aria-hidden="true" />
+              <span className="hidden sm:inline">Error AppSync</span>
+            </span>
+          ) : isSynced ? (
+            <span
+              title="Sincronizado en vivo con AWS AppSync"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-status-ok/30 bg-status-ok/10 px-2.5 py-1 text-xs font-medium text-status-ok"
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-status-ok motion-safe:animate-pulse"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">En vivo</span>
+            </span>
+          ) : (
+            <span
+              title="Sincronizando con AWS AppSync"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent-cyan/30 bg-accent-cyan/10 px-2.5 py-1 text-xs font-medium text-accent-cyan"
+            >
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              <span className="hidden sm:inline">Sincronizando</span>
+            </span>
+          )}
+
+          <span
+            title={fullRoleLabel}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium ${
+              isFinanceApprover
+                ? 'border-accent-indigo/35 bg-accent-indigo/15 text-indigo-200'
+                : 'border-accent-cyan/30 bg-accent-cyan/10 text-sky-200'
+            }`}
+          >
+            {isFinanceApprover ? (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-cyan/35 bg-accent-cyan/10 px-2.5 py-1 text-xs font-medium text-accent-cyan">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Sincronizando...
-              </span>
+              <UserCheck className="h-3.5 w-3.5 shrink-0 text-accent-cyan" aria-hidden="true" />
             )}
-          </div>
+            <span className="whitespace-nowrap">{compactRoleLabel}</span>
+          </span>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                isFinanceApprover
-                  ? 'border-accent-indigo/40 bg-accent-indigo/15 text-indigo-200'
-                  : 'border-accent-cyan/35 bg-accent-cyan/10 text-sky-200'
-              }`}
-            >
-              {isFinanceApprover ? (
-                <ShieldCheck className="h-3.5 w-3.5 text-accent-indigo" aria-hidden="true" />
-              ) : (
-                <UserCheck className="h-3.5 w-3.5 text-accent-cyan" aria-hidden="true" />
-              )}
-              <span>{roleLabel}</span>
-            </span>
-
-            <span
-              className="max-w-[180px] truncate rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1 text-xs text-slate-300 sm:max-w-[220px]"
-              title={userEmail}
-            >
-              {userEmail}
-            </span>
-          </div>
+          <span
+            className="hidden max-w-[170px] truncate text-xs text-slate-400 xl:inline-block"
+            title={userEmail}
+          >
+            {userEmail}
+          </span>
 
           <button
             type="button"
@@ -219,14 +200,16 @@ export function FinOpsHeader({
               void handleSignOutClick();
             }}
             aria-label="Cerrar sesión"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSigningOut ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-cyan" aria-hidden="true" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent-cyan" aria-hidden="true" />
             ) : (
-              <LogOut className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             )}
-            <span>{isSigningOut ? 'Cerrando...' : 'Cerrar sesión'}</span>
+            <span className="hidden whitespace-nowrap sm:inline">
+              {isSigningOut ? 'Cerrando...' : 'Cerrar sesión'}
+            </span>
           </button>
         </div>
       </div>

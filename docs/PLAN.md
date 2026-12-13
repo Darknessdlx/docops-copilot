@@ -101,22 +101,22 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 **Objetivo:** Construir la experiencia completa de usuario en React + Vite + Tailwind CSS con estética oscura Cloud/FinOps, suscripciones en vivo de AppSync, flujo RBAC completo, Copiloto con citas y vista de Telemetría AWS.
 
 ### Tareas de implementación
-- [ ] **3.1 Sistema visual y configuración (`src/index.css` con `@theme` de Tailwind v4, `vite.config.ts` con `@tailwindcss/vite`, `src/lib/`):**
+- [x] **3.1 Sistema visual y configuración (`src/index.css` con `@theme` de Tailwind v4, `vite.config.ts` con `@tailwindcss/vite`, `src/lib/`):**
   - Paleta `#0B1120` / `#111827` / `#1F2937`, fuentes `Inter` + `JetBrains Mono`, clases utilitarias para badges de riesgo, stepper de pipeline y scrollbars oscuras.
   - `src/lib/amplifyClient.ts` y `src/lib/formatters.ts` (moneda USD, fechas en español, latencia ms, costos 4 decimales).
-- [ ] **3.2 Autenticación Cognito y RBAC (`src/contexts/AuthContext.tsx`, `src/components/auth/LoginView.tsx`):**
+- [x] **3.2 Autenticación Cognito y RBAC (`src/contexts/AuthContext.tsx`, `src/components/auth/LoginView.tsx`):**
   - Manejo de sesión real con `aws-amplify/auth` (`signIn`, `signUp`, `confirmSignUp`, `signOut`, `fetchAuthSession`).
   - Lectura de `cognito:groups` del `accessToken.payload` para exponer `role: 'FINANCE_APPROVER' | 'OPERATOR'`.
   - `LoginView.tsx` 100% español: login/registro estándar + panel **"Acceso Rápido para Evaluadores"** que **solo se renderiza** si existen las variables `VITE_DEMO_*`.
-- [ ] **3.3 Cabecera y KPIs FinOps (`FinOpsHeader.tsx`, `KpiStrip.tsx`):**
+- [x] **3.3 Cabecera y KPIs FinOps (`FinOpsHeader.tsx`, `KpiStrip.tsx`):**
   - Navegación entre 3 vistas principales: **Bandeja de Auditoría**, **Copiloto IA** y **Telemetría AWS**.
   - Badge visible del rol activo (`Operador` vs `Director de Finanzas`).
   - 4 tarjetas KPI en tiempo real: *Monto Total Auditado*, *Sobrecobros / Riesgo Detectado*, *Pendientes de Aprobación* y *Ahorro Caché SHA-256 / Costo IA*.
-- [ ] **3.4 Zona de Carga + Kit Demo 1-Clic (`UploadZone.tsx`, `DemoKitButton.tsx`, `src/lib/demoKit.ts`):**
+- [x] **3.4 Zona de Carga + Kit Demo 1-Clic (`UploadZone.tsx`, `DemoKitButton.tsx`, `src/lib/demoKit.ts`):**
   - Drag & Drop de PDF/PNG/JPG con selector `Factura / Recibo` vs `Contrato`.
   - Flujo obligatorio: crear registro en AppSync (`Document`) con UUID → subir a `documents/{docId}/{fileName}` con `uploadData()`.
   - Botón **"Cargar Escenario Demo Real (3 archivos)"** que sube los 3 PNG reales de `public/demo-docs/` a S3 y muestra el progreso.
-- [ ] **3.5 Bandeja en Tiempo Real y Drawer de Detalle (`DocumentPipelineTable.tsx`, `DocumentDetailDrawer.tsx`):**
+- [x] **3.5 Bandeja en Tiempo Real y Drawer de Detalle (`DocumentPipelineTable.tsx`, `DocumentDetailDrawer.tsx`):**
   - Suscripción en vivo con `client.models.Document.observeQuery()`.
   - Stepper animado por fila (`Subido → Hash → OCR Textract → Auditoría Bedrock → Listo / Duplicado`).
   - Drawer lateral con:
@@ -125,12 +125,12 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
     - Lista de `AuditFinding` con cita literal (`evidenceQuote`), impacto USD y acción recomendada.
     - Bitácora cronológica `AuditEvent`.
     - Panel de decisión RBAC: formulario Aprobar / Rechazar con comentario obligatorio habilitado **solo** para `FINANCE_APPROVER` (para `OPERATOR`, muestra estado bloqueado explicando la protección de Cognito/AppSync).
-- [ ] **3.6 Copiloto Conversacional con Citas (`CopilotPanel.tsx`):**
+- [x] **3.6 Copiloto Conversacional con Citas (`CopilotPanel.tsx`):**
   - Chat persistente por sesión en español con sugerencias de consulta rápida.
   - Selector opcional de documento en foco (`focusDocumentId`).
   - Renderizado de **chips de citas clicables** que abren directamente el `DocumentDetailDrawer` del documento citado.
   - Pie técnico con modelo (`Nova Pro`), latencia y tokens.
-- [ ] **3.7 Vista de Observabilidad y Arquitectura (`AwsTelemetryView.tsx`):**
+- [x] **3.7 Vista de Observabilidad y Arquitectura (`AwsTelemetryView.tsx`):**
   - Gráficas con `recharts`: distribución *Model Routing* (`Nova Lite` vs `Nova Pro` vs `Caché SHA-256`), latencias por operación y comparativa Costo IA vs Ahorro por Deduplicación.
   - Resumen visual de los 11 servicios AWS integrados.
 

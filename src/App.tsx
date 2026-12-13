@@ -67,8 +67,10 @@ function AuthenticatedWorkspace({
     setSelectedDocumentId(null);
   }, []);
 
+  const mainSpacingClass = activeView === 'copilot' ? 'py-4 space-y-4' : 'py-5 space-y-5';
+
   return (
-    <div className="min-h-screen bg-canvas font-sans text-slate-100">
+    <div className="min-h-screen font-sans text-slate-100">
       <FinOpsHeader
         activeView={activeView}
         onSelectView={setActiveView}
@@ -80,19 +82,19 @@ function AuthenticatedWorkspace({
         onSignOut={signOutUser}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className={`mx-auto w-full max-w-[1440px] px-4 sm:px-6 ${mainSpacingClass}`}>
         {error ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warn/40 bg-status-warn/10 px-4 py-3 text-sm text-amber-100"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-critical/35 bg-status-critical/10 px-4 py-3 text-sm text-rose-100"
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-status-warn"
+                className="mt-0.5 h-4 w-4 shrink-0 text-status-critical"
                 aria-hidden="true"
               />
               <div>
-                <p className="font-semibold text-status-warn">
+                <p className="font-semibold text-rose-200">
                   Interrupción en la sincronización en vivo de AWS AppSync
                 </p>
                 <p className="mt-0.5 text-xs text-slate-200">{error}</p>
@@ -102,10 +104,10 @@ function AuthenticatedWorkspace({
             <button
               type="button"
               onClick={retrySync}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-status-warn/45 bg-surface px-3 py-1.5 text-xs font-semibold text-status-warn transition-colors hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan/70"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-status-critical/40 bg-surface px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-surface-elevated cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reintentar
+              <span>Reintentar</span>
             </button>
           </div>
         ) : null}
@@ -116,12 +118,12 @@ function AuthenticatedWorkspace({
 
             <section
               aria-label="Carga documental y escenario de demostración"
-              className="grid grid-cols-1 gap-6 lg:grid-cols-5"
+              className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12"
             >
-              <div className="lg:col-span-3">
+              <div className="lg:col-span-7">
                 <UploadZone uploadedByEmail={user.email} />
               </div>
-              <div className="lg:col-span-2">
+              <div className="lg:col-span-5">
                 <DemoKitButton uploadedByEmail={user.email} documents={documents} />
               </div>
             </section>
@@ -175,16 +177,16 @@ export function App(): ReactElement {
 
   if (status === 'loading') {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 font-sans text-slate-100">
-        <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-border-subtle bg-surface p-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10">
-            <ShieldCheck className="h-6 w-6 text-accent-cyan" aria-hidden="true" />
+      <main className="flex min-h-screen flex-col items-center justify-center px-4 font-sans text-slate-100">
+        <div className="finops-card flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent-cyan/30 bg-accent-cyan/10">
+            <ShieldCheck className="h-5 w-5 text-accent-cyan" aria-hidden="true" />
           </div>
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
             <Loader2 className="h-4 w-4 animate-spin text-accent-cyan" aria-hidden="true" />
             <span>Verificando sesión segura en Cognito...</span>
           </div>
-          <p className="font-mono text-xs tabular-nums text-slate-400">
+          <p className="font-mono-nums text-xs text-slate-400">
             DocOps Copilot · us-east-1
           </p>
         </div>

@@ -6,8 +6,6 @@ import {
   DatabaseZap,
   FileCheck2,
   FileText,
-  Filter,
-  Loader2,
   Search,
   SkipForward,
   X,
@@ -27,6 +25,7 @@ import {
   isDocumentProcessing,
   type PipelineFinalVariant,
   type PipelineStep,
+  type PipelineStepperModel,
   type PipelineStepState,
 } from '../../lib/pipelineStages';
 import type { DocOpsAuditFinding, DocOpsDocument } from '../../lib/types';
@@ -166,7 +165,7 @@ function renderStepDot(step: PipelineStep, finalVariant: PipelineFinalVariant): 
       <span
         title={tooltip}
         aria-label={tooltip}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-600 bg-surface-elevated/60 text-slate-500 opacity-70"
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-600 bg-surface-elevated/60 text-slate-400 opacity-75"
       >
         <SkipForward className="h-2.5 w-2.5" aria-hidden="true" />
       </span>
@@ -191,9 +190,41 @@ function renderStepDot(step: PipelineStep, finalVariant: PipelineFinalVariant): 
       aria-label={tooltip}
       className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-canvas"
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
+      <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
     </span>
   );
+}
+
+function getSinglePipelineStatusMeta(
+  status: DocOpsDocument['status'],
+  stepper: PipelineStepperModel,
+  activeStepLabel: string | null,
+  statusLabel: string,
+): { readonly label: string; readonly badgeClass: string } {
+  if (stepper.isProcessing) {
+    return {
+      label: activeStepLabel ?? statusLabel,
+      badgeClass: 'badge-cyan',
+    };
+  }
+
+  switch (status) {
+    case 'PENDING_APPROVAL':
+      return { label: 'Pendiente de aprobación', badgeClass: 'badge-warn' };
+    case 'FLAGGED_DUPLICATE':
+      return { label: 'Duplicado SHA-256', badgeClass: 'badge-critical' };
+    case 'APPROVED':
+      return { label: 'Aprobado', badgeClass: 'badge-ok' };
+    case 'REJECTED':
+      return { label: 'Rechazado', badgeClass: 'badge-critical' };
+    case 'FAILED':
+      return { label: 'Error de procesamiento', badgeClass: 'badge-critical' };
+    default:
+      return {
+        label: statusLabel,
+        badgeClass: VARIANT_BADGE_CLASSES[stepper.finalVariant],
+      };
+  }
 }
 
 function matchesSearchQuery(doc: DocOpsDocument, normalizedQuery: string): boolean {
@@ -220,7 +251,6 @@ export function DocumentPipelineTable({
   documents,
   findings,
   isLoading,
-  isSynced,
   selectedDocumentId,
   onSelectDocument,
 }: DocumentPipelineTableProps): ReactElement {
@@ -306,46 +336,28 @@ export function DocumentPipelineTable({
       aria-labelledby="pipeline-table-heading"
       className="finops-card overflow-hidden"
     >
-      {/* Barra superior de título, búsqueda y filtros por estado */}
-      <div className="space-y-4 border-b border-border-subtle px-5 py-4 sm:px-6">
+      {/* Barra superior de título, búsqueda y tira segmentada de filtros */}
+      <div className="space-y-3 border-b border-border-subtle px-5 py-4 sm:px-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent-cyan/30 bg-accent-cyan/10">
-              <FileCheck2 className="h-4 w-4 text-accent-cyan" aria-hidden="true" />
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <FileCheck2 className="h-4 w-4 shrink-0 text-accent-cyan" aria-hidden="true" />
+              <h2
+                id="pipeline-table-heading"
+                className="text-base font-semibold text-slate-50"
+              >
+                Bandeja de Auditoría en Tiempo Real
+              </h2>
+              <span className="badge-neutral font-mono font-mono-nums tabular-nums">
+                {filteredDocuments.length === documents.length
+                  ? `${documents.length} doc(s)`
+                  : `${filteredDocuments.length} de ${documents.length}`}
+              </span>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2
-                  id="pipeline-table-heading"
-                  className="text-base font-semibold text-slate-50"
-                >
-                  Bandeja de Auditoría en Tiempo Real
-                </h2>
-                <span className="badge-neutral font-mono tabular-nums">
-                  {filteredDocuments.length === documents.length
-                    ? `${documents.length} doc(s)`
-                    : `${filteredDocuments.length} de ${documents.length}`}
-                </span>
-                {isSynced ? (
-                  <span className="badge-ok">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full bg-status-ok motion-safe:animate-pulse"
-                      aria-hidden="true"
-                    />
-                    Sincronizado
-                  </span>
-                ) : (
-                  <span className="badge-cyan">
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    Conectando AppSync...
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Haz clic en cualquier fila para inspeccionar vista previa S3, cruce contractual y
-                aprobación RBAC.
-              </p>
-            </div>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Haz clic en cualquier fila para inspeccionar vista previa S3, cruce contractual y
+              aprobación RBAC.
+            </p>
           </div>
 
           <div className="relative w-full lg:w-80">
@@ -353,7 +365,7 @@ export function DocumentPipelineTable({
               Buscar por título, archivo, proveedor o número de factura
             </label>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -361,15 +373,15 @@ export function DocumentPipelineTable({
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Buscar proveedor, archivo o # factura..."
-              className="w-full rounded-lg border border-border-strong bg-canvas py-2 pl-9 pr-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-accent-cyan focus:outline-none sm:text-sm"
+              placeholder="Buscar proveedor, archivo o # ref..."
+              className="w-full rounded-lg border border-border-strong bg-canvas py-1.5 pl-9 pr-9 text-xs text-slate-100 placeholder:text-slate-400 focus:border-accent-cyan focus:outline-none sm:text-sm"
             />
             {searchQuery.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Limpiar búsqueda"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition-colors hover:text-slate-100"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition-colors hover:text-slate-100 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -380,13 +392,8 @@ export function DocumentPipelineTable({
         <div
           role="group"
           aria-label="Filtrar documentos por estado"
-          className="flex flex-wrap items-center gap-2"
+          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-canvas p-1"
         >
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
-            <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-            Estado:
-          </span>
-
           {FILTER_DEFINITIONS.map((filterItem) => {
             const isActive = activeFilter === filterItem.key;
             const count = filterCounts[filterItem.key];
@@ -397,18 +404,16 @@ export function DocumentPipelineTable({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setActiveFilter(filterItem.key)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'border-accent-cyan/50 bg-accent-cyan/15 text-sky-100'
-                    : 'border-border-subtle bg-canvas/70 text-slate-400 hover:border-border-strong hover:text-slate-200'
+                    ? 'border-border-strong bg-surface-elevated text-slate-50'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <span>{filterItem.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                    isActive
-                      ? 'bg-accent-cyan/20 text-accent-cyan'
-                      : 'bg-surface-elevated text-slate-400'
+                  className={`font-mono font-mono-nums text-[11px] tabular-nums ${
+                    isActive ? 'text-accent-cyan' : 'text-slate-400'
                   }`}
                 >
                   {count}
@@ -425,7 +430,7 @@ export function DocumentPipelineTable({
           {SKELETON_ROWS.map((key) => (
             <div
               key={key}
-              className="flex animate-pulse flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              className="flex motion-safe:animate-pulse flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="space-y-2">
                 <div className="h-4 w-56 rounded bg-surface-elevated" />
@@ -438,11 +443,9 @@ export function DocumentPipelineTable({
           ))}
         </div>
       ) : documents.length === 0 ? (
-        <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border-strong bg-surface-elevated">
-            <FileText className="h-6 w-6 text-slate-400" aria-hidden="true" />
-          </div>
-          <h3 className="mt-4 text-sm font-semibold text-slate-100">
+        <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+          <FileText className="h-7 w-7 text-slate-400" aria-hidden="true" />
+          <h3 className="mt-3 text-sm font-semibold text-slate-100">
             Aún no hay documentos en la bandeja
           </h3>
           <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
@@ -455,9 +458,7 @@ export function DocumentPipelineTable({
         </div>
       ) : filteredDocuments.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-status-warn/30 bg-status-warn/10">
-            <AlertTriangle className="h-5 w-5 text-status-warn" aria-hidden="true" />
-          </div>
+          <AlertTriangle className="h-6 w-6 text-status-warn" aria-hidden="true" />
           <h3 className="mt-3 text-sm font-semibold text-slate-100">
             Sin coincidencias para los filtros actuales
           </h3>
@@ -487,7 +488,7 @@ export function DocumentPipelineTable({
                   Proveedor
                 </th>
                 <th scope="col" className="px-4 py-3 text-right">
-                  Monto
+                  Monto / Tope
                 </th>
                 <th scope="col" className="px-4 py-3">
                   Riesgo
@@ -511,11 +512,27 @@ export function DocumentPipelineTable({
                 const riskVariant = getRiskBadgeVariant(doc.riskLevel);
                 const activeStep = stepper.steps.find((step) => step.state === 'active');
                 const statusLabel = getDocumentStatusLabel(doc.status);
+                const pipelineStatusMeta = getSinglePipelineStatusMeta(
+                  doc.status,
+                  stepper,
+                  activeStep?.label ?? null,
+                  statusLabel,
+                );
                 const riskScore =
                   typeof doc.riskScore === 'number' && Number.isFinite(doc.riskScore)
                     ? doc.riskScore
                     : null;
                 const isContract = doc.documentType === 'CONTRACT';
+                const hasTotalAmount =
+                  typeof doc.totalAmount === 'number' && Number.isFinite(doc.totalAmount);
+                const hasContractMonthlyCap =
+                  typeof doc.contractMonthlyCap === 'number' &&
+                  Number.isFinite(doc.contractMonthlyCap);
+                const hasTaxAmount =
+                  typeof doc.taxAmount === 'number' && Number.isFinite(doc.taxAmount);
+                const showContractCapAsPrimary =
+                  isContract && doc.totalAmount == null && hasContractMonthlyCap;
+                const trimmedReference = doc.invoiceNumber?.trim() ?? '';
 
                 return (
                   <tr
@@ -523,7 +540,7 @@ export function DocumentPipelineTable({
                     onClick={(event) => handleRowClick(event, doc.id)}
                     className={`group cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-accent-cyan/10 ring-1 ring-inset ring-accent-cyan/40'
+                        ? 'bg-accent-cyan/10 ring-1 ring-inset ring-accent-cyan/35'
                         : 'hover:bg-surface-elevated/70'
                     }`}
                   >
@@ -544,9 +561,7 @@ export function DocumentPipelineTable({
                         </p>
 
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={isContract ? 'badge-indigo' : 'badge-cyan'}
-                          >
+                          <span className={isContract ? 'badge-indigo' : 'badge-cyan'}>
                             {getDocumentTypeLabel(doc.documentType)}
                           </span>
 
@@ -557,7 +572,7 @@ export function DocumentPipelineTable({
                             </span>
                           ) : null}
 
-                          <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                          <span className="font-mono font-mono-nums text-[11px] tabular-nums text-slate-400">
                             {formatDateTimeEs(doc.createdAt)}
                           </span>
                         </div>
@@ -570,30 +585,45 @@ export function DocumentPipelineTable({
                         <p className="max-w-[190px] truncate text-xs font-medium text-slate-200">
                           {doc.vendorName?.trim() || '—'}
                         </p>
-                        {doc.invoiceNumber?.trim() ? (
-                          <p className="font-mono text-[11px] tabular-nums text-slate-400">
-                            Factura {doc.invoiceNumber}
-                          </p>
-                        ) : isContract &&
-                          typeof doc.contractMonthlyCap === 'number' &&
-                          Number.isFinite(doc.contractMonthlyCap) ? (
-                          <p className="font-mono text-[11px] tabular-nums text-status-ok">
-                            Tope: {formatCurrencyUsd(doc.contractMonthlyCap, doc.currency)}
+                        {trimmedReference.length > 0 ? (
+                          <p className="font-mono font-mono-nums text-[11px] tabular-nums text-slate-400">
+                            {isContract ? `Ref. ${trimmedReference}` : `Factura ${trimmedReference}`}
                           </p>
                         ) : null}
                       </div>
                     </td>
 
-                    {/* Monto */}
+                    {/* Monto / Tope */}
                     <td className="px-4 py-3.5 text-right align-top">
-                      <p className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-100">
-                        {formatCurrencyUsd(doc.totalAmount, doc.currency)}
-                      </p>
-                      {typeof doc.taxAmount === 'number' && Number.isFinite(doc.taxAmount) ? (
-                        <p className="mt-0.5 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-400">
-                          IVA: {formatCurrencyUsd(doc.taxAmount, doc.currency)}
+                      {showContractCapAsPrimary ? (
+                        <>
+                          <p className="whitespace-nowrap font-mono font-mono-nums text-xs font-semibold tabular-nums text-slate-100">
+                            {formatCurrencyUsd(doc.contractMonthlyCap, doc.currency)}
+                          </p>
+                          <p className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-status-ok">
+                            Tope mensual
+                          </p>
+                        </>
+                      ) : hasTotalAmount ? (
+                        <>
+                          <p className="whitespace-nowrap font-mono font-mono-nums text-xs font-semibold tabular-nums text-slate-100">
+                            {formatCurrencyUsd(doc.totalAmount, doc.currency)}
+                          </p>
+                          {hasTaxAmount ? (
+                            <p className="mt-0.5 whitespace-nowrap font-mono font-mono-nums text-[11px] tabular-nums text-slate-400">
+                              IVA: {formatCurrencyUsd(doc.taxAmount, doc.currency)}
+                            </p>
+                          ) : isContract && hasContractMonthlyCap ? (
+                            <p className="mt-0.5 whitespace-nowrap font-mono font-mono-nums text-[11px] tabular-nums text-status-ok">
+                              Tope: {formatCurrencyUsd(doc.contractMonthlyCap, doc.currency)}
+                            </p>
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="whitespace-nowrap font-mono font-mono-nums text-xs font-semibold tabular-nums text-slate-400">
+                          {formatCurrencyUsd(null, doc.currency)}
                         </p>
-                      ) : null}
+                      )}
                     </td>
 
                     {/* Riesgo */}
@@ -604,19 +634,19 @@ export function DocumentPipelineTable({
                             {getRiskLevelLabel(doc.riskLevel)}
                           </span>
                           {riskScore !== null ? (
-                            <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-300">
+                            <span className="font-mono font-mono-nums text-[11px] font-semibold tabular-nums text-slate-300">
                               {Math.round(riskScore)}/100
                             </span>
                           ) : null}
                         </div>
 
                         {docFindings.length > 0 ? (
-                          <p className="font-mono text-[11px] tabular-nums text-slate-400">
+                          <p className="font-mono font-mono-nums text-[11px] tabular-nums text-slate-400">
                             {docFindings.length}{' '}
                             {docFindings.length === 1 ? 'hallazgo' : 'hallazgos'}
                           </p>
                         ) : (
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-slate-400">
                             {stepper.isProcessing ? 'Evaluando...' : 'Sin hallazgos'}
                           </p>
                         )}
@@ -628,7 +658,7 @@ export function DocumentPipelineTable({
                       <div className="space-y-1.5">
                         <div
                           className="flex items-center"
-                          aria-label={`Progreso del pipeline: ${statusLabel}`}
+                          aria-label={`Progreso del pipeline: ${pipelineStatusMeta.label}`}
                         >
                           {stepper.steps.map((step, index) => (
                             <div key={step.key} className="flex items-center">
@@ -643,12 +673,9 @@ export function DocumentPipelineTable({
                           ))}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={VARIANT_BADGE_CLASSES[stepper.finalVariant]}>
-                            {stepper.finalLabel}
-                          </span>
-                          <span className="text-[11px] text-slate-400">
-                            {activeStep ? activeStep.label : statusLabel}
+                        <div>
+                          <span className={pipelineStatusMeta.badgeClass}>
+                            {pipelineStatusMeta.label}
                           </span>
                         </div>
                       </div>
@@ -656,10 +683,10 @@ export function DocumentPipelineTable({
 
                     {/* Costo / Latencia */}
                     <td className="px-4 py-3.5 text-right align-top">
-                      <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums text-slate-200">
+                      <p className="whitespace-nowrap font-mono font-mono-nums text-xs font-medium tabular-nums text-slate-200">
                         {formatAiCostUsd(doc.estimatedAiCostUsd)}
                       </p>
-                      <p className="mt-0.5 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-400">
+                      <p className="mt-0.5 whitespace-nowrap font-mono font-mono-nums text-[11px] tabular-nums text-slate-400">
                         {formatLatencyMs(doc.processingMs)}
                       </p>
                     </td>
