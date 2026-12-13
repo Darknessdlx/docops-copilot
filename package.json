@@ -15,7 +15,9 @@
     "typecheck": "npm run typecheck:app && npm run typecheck:backend && npm run typecheck:tests",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate:demo-docs": "node scripts/generate-demo-docs.mjs",
+    "seed:demo-users": "node scripts/seed-demo-users.mjs"
   },
   "dependencies": {
     "aws-amplify": "^6.22.2",

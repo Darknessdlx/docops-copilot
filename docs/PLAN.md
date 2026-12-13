@@ -64,26 +64,26 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - `bedrockParser.ts`: parseo defensivo y validación de esquemas JSON devueltos por Bedrock (manejo de bloques markdown ````json`, clamping de `riskScore 0..100`, saneamiento de `severity`, `category`, divisas y citas).
   - `costCalculator.ts`: cálculo de `estimatedAiCostUsd` (tokens Nova Lite/Pro + tarifa referencial Textract) y `cacheSavedUsd` (`0.012` USD `INVOICE` / `0.0035` USD `CONTRACT`).
   - `appsyncClient.ts`: factory del cliente GraphQL IAM tipado con `import type { Schema }`, validación de entorno sin `$amplify/env/*` y caché singleton en invocaciones calientes.
-- [ ] **2.2 Implementar `amplify/functions/process-document/handler.ts` completo:**
+- [x] **2.2 Implementar `amplify/functions/process-document/handler.ts` completo:**
   - Parseo de evento EventBridge S3 (`documents/{documentId}/{fileName}`).
   - Descarga S3 + cálculo SHA-256 (`node:crypto`) + actualización de estado `HASH_CHECKING`.
   - Consulta GSI `listDocumentsByFileHash`: si hay duplicado, marca `FLAGGED_DUPLICATE`, `cacheHit = true`, crea `AuditFinding` (`DUPLICATE_INVOICE`), `TelemetryMetric` (`CACHE_DEDUP`), publica alerta SNS y termina sin invocar Textract ni Bedrock.
   - Extracción Textract (`AnalyzeExpenseCommand` para facturas, `DetectDocumentTextCommand` para contratos) con fallback automático a **Bedrock Converse `document` PDF** si ocurre `UnsupportedDocumentException`.
   - *Model Routing* en Bedrock (`us.amazon.nova-lite-v1:0` para normalización/resumen + `us.amazon.nova-pro-v1:0` para auditoría profunda y cruce con contratos existentes del mismo `vendorNormalized`).
   - Combinación con validación aritmética pura de sobrecobros, persistencia vía AppSync IAM (`Document`, `AuditFinding`, `AuditEvent`, `TelemetryMetric`), logs CloudWatch estructurados JSON y alerta SNS si `riskLevel` es `HIGH` o `CRITICAL`.
-- [ ] **2.3 Implementar `amplify/functions/copilot-chat/handler.ts` completo:**
+- [x] **2.3 Implementar `amplify/functions/copilot-chat/handler.ts` completo:**
   - Recuperación de cartera desde AppSync (priorizando `focusDocumentId` + contratos, facturas y hallazgos recientes).
   - Prompt de sistema en español con grounding estricto y salida JSON con `answer` + `citations: [{ documentId, title, excerpt }]`.
   - Invocación a Bedrock `us.amazon.nova-pro-v1:0` vía `ConverseCommand`.
   - Persistencia en `CopilotMessage` (USER y ASSISTANT) y `TelemetryMetric` (`COPILOT_CHAT`).
-- [ ] **2.4 Implementar `amplify/functions/approval-action/handler.ts` completo:**
+- [x] **2.4 Implementar `amplify/functions/approval-action/handler.ts` completo:**
   - Validación de identidad y pertenencia al grupo `FINANCE_APPROVER` desde `event.identity`.
   - Validación de comentario obligatorio y actualización del `Document` (`APPROVED` o `REJECTED`, `reviewedByEmail`, `reviewComment`, `reviewedAt`).
   - Registro en `AuditEvent` y publicación de notificación en SNS (`DocOpsAlertsTopic`).
 - [x] **2.5 Pruebas unitarias puras en Vitest (`tests/unit/`):**
   - **Sin mocks de AWS SDK:** suites puras para `hashUtils`, `vendorNormalizer`, `costCalculator`, `bedrockParser`, `crossCheck` y `appsyncClient` (`6` archivos / `62` pruebas en verde).
   - Configuración Vitest 5 (`vitest.config.ts`) y TypeScript estricto para pruebas (`tsconfig.test.json`, `tsconfig.node.json` y script `typecheck:tests` integrado en `npm run typecheck` de `package.json`, junto con `"test": "vitest run"`).
-- [ ] **2.6 Scripts operativos (`scripts/`):**
+- [x] **2.6 Scripts operativos (`scripts/`):**
   - `scripts/generate-demo-docs.mjs`: genera los 3 archivos PNG reales y nítidos en `public/demo-docs/` (`contrato-cloudhosting-latam.png`, `factura-cloudhosting-sobrecobro.png`, `factura-cloudhosting-duplicada.png`).
   - `scripts/seed-demo-users.mjs`: lee `amplify_outputs.json` y variables de entorno (o argumentos CLI, nunca hardcodeadas) para crear/actualizar las 2 cuentas demo en Cognito (`OPERATOR` y `FINANCE_APPROVER`).
 - [ ] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `npm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
