@@ -86,7 +86,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 - [x] **2.6 Scripts operativos (`scripts/`):**
   - `scripts/generate-demo-docs.mjs`: genera los 3 archivos PNG reales y nítidos en `public/demo-docs/` (`contrato-cloudhosting-latam.png`, `factura-cloudhosting-sobrecobro.png`, `factura-cloudhosting-duplicada.png`).
   - `scripts/seed-demo-users.mjs`: lee `amplify_outputs.json` y variables de entorno (o argumentos CLI, nunca hardcodeadas) para crear/actualizar las 2 cuentas demo en Cognito (`OPERATOR` y `FINANCE_APPROVER`).
-- [ ] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `npm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
+- [x] **2.7 Parada obligatoria — Sincronización y pruebas en AWS real:** Pedir al usuario confirmar `ampx sandbox --profile docops-dev` sincronizado, crear `.env.local`, ejecutar `npm run seed:demo-users` y verificar logs en CloudWatch al subir los documentos demo o probar mutaciones.
 
 ### Criterios de Verificación del Bloque 2
 - `npm run test` pasa el 100% de las pruebas unitarias puras (0 mocks de AWS).

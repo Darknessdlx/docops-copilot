@@ -10,8 +10,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 2 en progreso — Lote 2C (puntos 2.3, 2.4 y 2.6: `copilot-chat`, `approval-action` y `scripts/`) completado; siguiente: Lote 2D (punto 2.7: sincronización de sandbox y validación en AWS real)** |
-| **Estado actual** | Bloque 1 desplegado en `us-east-1` y **Bloque 2 Lote 2C** completado el 2026-12-12: handlers reales de `copilot-chat` y `approval-action`, scripts operativos (`generate-demo-docs.mjs` y `seed-demo-users.mjs`) y los 3 PNGs demo en `public/demo-docs/` listos, con `9/9` suites Vitest (`102/102` pruebas sin mocks AWS) y `npm run build` en verde; listo para el **Lote 2D** (punto 2.7: validación en AWS real) |
+| **Bloque activo** | **Bloque 2 completado (puntos 2.1–2.7); siguiente: Bloque 3 (Frontend Dark Cloud/FinOps 100% Español)** |
+| **Estado actual** | Bloque 2 completado el 2026-12-12 en `us-east-1`: capa pura `shared/`, 3 Lambdas completas (`process-document`, `copilot-chat`, `approval-action`), scripts operativos + 3 PNGs demo, `9/9` suites Vitest (`102/102`), `npm run build` en verde y validación E2E real en AWS sandbox (`S3 → EventBridge → Textract → Bedrock → AppSync → SNS`, `askCopilot`, RBAC `decideDocumentApproval` y CloudWatch Logs) confirmada; listo para iniciar el **Bloque 3** |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -30,7 +30,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 - [x] CDK Bootstrap completado en `us-east-1` (stack `CDKToolkit`)
 - [x] Primer `npx ampx sandbox --profile docops-dev` completado (Bloque 1)
 - [x] Suscripción SNS `DocOpsAlertsTopic` confirmada en email (Bloque 1)
-- [ ] `.env.local` creado y usuarios demo sembrados en Cognito sandbox (Bloque 2)
+- [x] `.env.local` creado y usuarios demo sembrados en Cognito sandbox (Bloque 2)
 - [ ] App conectada en AWS Amplify Hosting `us-east-1` y usuarios sembrados en prod (Bloque 4)
 
 ---
@@ -41,7 +41,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | **0** | Ideación y Documentación Base | **Completado** | 2026-12-12 | N/A | N/A | N/A | `AGENTS.md` + 4 docs creados |
 | **1** | Scaffolding + Backend Core Amplify Gen 2 | **Completado** | 2026-12-12 | OK | — | Sandbox `us-east-1` OK (11/11 + smoke test `S3→EB→Lambda→CW`) | Lotes 1A, 1B y 1C (1.1–1.11) completados; `auth`, `storage`, `data`, 4 Lambdas Node 22, SNS y EventBridge desplegados sin ciclos |
-| **2** | Pipeline IA Serverless + Lambdas + Tests Puros | **En progreso (Lote 2C)** | 2026-12-12 | OK | OK (`102/102`) | *(Pendiente — punto 2.7)* | Puntos 2.1–2.6 completados (capa `shared/`, `process-document`, `copilot-chat`, `approval-action`, `9` suites Vitest sin mocks AWS, `scripts/` y 3 PNGs demo); sigue 2.7 (validación en AWS real) |
+| **2** | Pipeline IA Serverless + Lambdas + Tests Puros | **Completado** | 2026-12-12 | OK | OK (`102/102`) | E2E real `us-east-1` OK (Contract +\$350 Overcharge + Dedup \$0 + Copilot + RBAC + SNS + CW) | Puntos 2.1–2.7 completados; 3 Lambdas + 9 suites Vitest + PNGs demo + validación integral sobre `ampx sandbox` |
 | **3** | Frontend Dark Cloud/FinOps 100% Español | Pendiente | — | — | — | — | — |
 | **4** | Producción Amplify Hosting + Entregables | Pendiente | — | — | — | — | — |
 
@@ -104,7 +104,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 ---
 
 ### Bloque 2 — Pipeline IA Serverless + Lambdas + Pruebas Puras
-- **Estado:** En progreso — **Lote 2C (puntos 2.3, 2.4 y 2.6)** completado el 2026-12-12 (puntos completados: 2.1, 2.2, 2.3, 2.4, 2.5 y 2.6; pendiente: 2.7)
+- **Estado:** Completado el 2026-12-12 (Lotes 2A, 2B, 2C y 2D / puntos 2.1–2.7)
 - **Archivos creados/modificados:**
   - **Lote 2A — Capa compartida (`amplify/functions/shared/`):** `amplify/functions/shared/hashUtils.ts`, `amplify/functions/shared/vendorNormalizer.ts`, `amplify/functions/shared/costCalculator.ts`, `amplify/functions/shared/bedrockParser.ts`, `amplify/functions/shared/crossCheck.ts`, `amplify/functions/shared/appsyncClient.ts` (`runtimeConfig.ts` del Bloque 1 sin cambios).
   - **Lote 2A — Configuración Vitest y TypeScript estricto:** `vitest.config.ts`, `tsconfig.test.json`, `tsconfig.node.json` (incluye `vitest.config.ts`), `package.json` (agrega `"typecheck:tests": "tsc -p tsconfig.test.json --noEmit"` e incluye `npm run typecheck:tests` en `"typecheck"`).
@@ -126,7 +126,13 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
       - `factura-cloudhosting-duplicada.png`: `38207` bytes | SHA-256 `07EC748E1A3637F95DBD9DD6A1E9ECB1D773F9750F853A5ED0C872468A2B3546` (idéntico byte a byte a `factura-cloudhosting-sobrecobro.png` y distinto al contrato).
     - Inspección visual directa (`read_file`) de `contrato-cloudhosting-latam.png` y `factura-cloudhosting-sobrecobro.png`: fondo blanco `#FFFFFF`, texto oscuro de alta legibilidad para Textract, cifras `$1,200.00`, `$1,336.21`, `$213.79` y `$1,550.00` nítidas sin defectos tipográficos ni cortes.
     - Auditoría `AGENTS.md` + `aws-sdk-js-v3-usage`: `0` `any`, `@ts-ignore`, `@ts-expect-error`, `$amplify/env`, `vi.mock`, emojis ni credenciales/contraseñas/ARNs/emails reales hardcodeados en `copilot-chat/`, `approval-action/`, `scripts/` y `tests/unit/`.
-  - Prueba real `S3 → EventBridge → Lambda → Textract → Bedrock → AppSync → SNS`: *(pendiente — punto 2.7 tras sincronizar sandbox y sembrar usuarios demo)*.
+  - **Lote 2D — Validación real en AWS (`2026-12-12`, punto 2.7 sobre `ampx sandbox` en `us-east-1`):**
+    - `.env.local` creado (ignorado por Git) y cuentas demo sembradas en Cognito User Pool `us-east-1_0Q1NXHmAn` mediante `$env:AWS_PROFILE = "docops-dev"; npm run seed:demo-users` (`OPERATOR` y `FINANCE_APPROVER` creados con `Permanent: true`).
+    - **Contrato (`contrato-cloudhosting-latam.png`):** `TEXTRACT_DETECT_TEXT` + `Nova Lite/Pro`, `vendorNormalized: "cloudhosting latam"`, `contractMonthlyCap: 1200`, `renewalDate: "2027-01-15"`, `riskLevel: "HIGH"` (`75`), costo `0.004054` USD, `SNS_ALERT_PUBLISHED`, `6655 ms` en CloudWatch.
+    - **Factura con sobrecobro (`factura-cloudhosting-sobrecobro.png`):** `TEXTRACT_ANALYZE_EXPENSE` + `Nova Lite/Pro`, `totalAmount: 1550`, `taxAmount: 213.79`, `riskLevel: "CRITICAL"` (`90`), `CONTRACT_OVERCHARGE` con `estimatedImpactUsd: 350` (`+$350.00 USD / +29.17%`), costo `0.014007` USD, `SNS_ALERT_PUBLISHED`, `7744 ms` en CloudWatch.
+    - **Factura duplicada (`factura-cloudhosting-duplicada.png`):** `FLAGGED_DUPLICATE`, `cacheHit: true`, `estimatedAiCostUsd: 0`, `extractionEngine: "SHA256_CACHE"`, `cacheSavedUsd: 0.012`, `SNS_ALERT_PUBLISHED`, `302 ms` en CloudWatch.
+    - **Copiloto IA (`askCopilot`):** `us.amazon.nova-pro-v1:0` (`2309 ms`, `3261` in / `258` out tokens, `0.003434` USD), respuesta grounded con 2 citas reales (`contrato` y `factura`).
+    - **RBAC + Aprobación (`decideDocumentApproval`):** `OPERATOR` rechazado en AppSync (`Not Authorized to access decideDocumentApproval on type Mutation`); `FINANCE_APPROVER` ejecutó `REJECTED` con comentario, registró `AuditEvent` y publicó en SNS (`2590 ms`). Limpieza posterior de los 3 documentos de prueba en S3/AppSync (`TelemetryMetric` = `6` registros).
 - **Notas técnicas y ajustes del Bloque 2:**
   - *(Lote 2A)* `appsyncClient.ts` evita importar `$amplify/env/*`: valida `process.env` vía `resolveAmplifyDataClientEnv()`, deriva `DataClientEnv` desde `Parameters<typeof getAmplifyDataClientConfig>[0]`, usa `import type { Schema }` para no empaquetar CDK en Lambda, cachea la promesa singleton únicamente cuando `env === process.env` (limpiando la caché si falla) y lee credenciales vivas en `getCredentialsAndIdentityId`.
   - *(Lote 2A)* `vitest.config.ts` (`environment: 'node'`, `globals: false`, `include: ['tests/unit/**/*.test.ts']`) y `tsconfig.test.json` (mismos flags estrictos de `amplify/tsconfig.json`) quedaron integrados en `npm run typecheck` y `npm run build`. Se armonizó `cacheSavedUsd` en `docs/ARCHITECTURE.md` (§4.4 ↔ §5.3) con `costCalculator.ts` (`0.012` USD `INVOICE` / `0.0035` USD `CONTRACT`), y se añadieron variantes societarias con puntos parciales en `vendorNormalizer.ts`.
@@ -137,6 +143,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
   - *(Lote 2C)* **`copilot-chat` (`copilotHelpers.ts` + `handler.ts`):** usa interfaces explícitas (`CopilotDocumentRecord`, `CopilotFindingRecord`, `CopilotHistoryRecord`) para evitar `TS2589`, convierte el historial `DESC` del GSI `listCopilotMessagesBySession` a orden ascendente (`DESC -> ASC`), carga contexto en paralelo con respaldo filtrado por `focusDocumentId`, filtra estrictamente `citations` contra `knownDocuments` devolviendo `[]` si no hay citas válidas y garantiza timestamps ISO monotónicos al guardar `CopilotMessage` y `TelemetryMetric` (`COPILOT_CHAT`).
   - *(Lote 2C)* **`approval-action` (`approvalHelpers.ts` + `handler.ts`):** valida en servidor el grupo Cognito `FINANCE_APPROVER` (`claims.email` con fallback a `username`), evita `TS2589` mediante `ApprovalDocumentRecord`, aplica `validateApprovalTransition()` (`PENDING_APPROVAL` y `FLAGGED_DUPLICATE` admiten `APPROVED`/`REJECTED`; `FAILED` solo admite `REJECTED`; estados en proceso o ya finalizados quedan bloqueados), registra `AuditEvent` y publica en SNS (`Subject <= 100` caracteres sin emojis) sin revertir la decisión ante fallos de SNS o ausencia de `ALERT_TOPIC_ARN`.
   - *(Lote 2C)* **Scripts operativos sin dependencias nativas ni secretos:** `scripts/generate-demo-docs.mjs` genera PNGs de `1240 x 1650` px en Node puro (`node:zlib`) verificando por SHA-256 la duplicación exacta en bytes; `scripts/seed-demo-users.mjs` siembra idempotente en Cognito con `Permanent: true`, banderas `--profile`/`--outputs`/`--env` y cierre explícito `client.destroy()`.
+  - *(Lote 2D)* **Token de acceso Cognito en `approval-action` y PowerShell `--` en `npm`:** en AppSync con `userPool`, el Access Token enviado por `generateClient()` incluye `sub` en `username` y omite `email` en `claims`, por lo que `extractApproverIdentity` registra el `sub` UUID como fallback en `reviewedByEmail`; en Windows PowerShell 5.1, pasar flags a `seed-demo-users.mjs` vía `$env:AWS_PROFILE = "docops-dev"; npm run seed:demo-users` evita que PowerShell interprete `--`.
+- **Próximo paso exacto:** **Bloque 3 — Frontend Dark Cloud/FinOps 100% Español** (puntos 3.1–3.7: sistema visual Tailwind v4, `AuthContext` + `LoginView`, cabecera + KPIs FinOps, zona de carga + Kit Demo 1-clic, bandeja en vivo + drawer con cruce y RBAC, Copiloto con citas y vista de Telemetría AWS).
 - **Próximo paso exacto para continuar Bloque 2:**
   - **Lote 2D — punto 2.7: sincronizar `npx ampx sandbox --profile docops-dev`, crear `.env.local`, ejecutar `npm run seed:demo-users` y validar el flujo completo en AWS real.**
 
