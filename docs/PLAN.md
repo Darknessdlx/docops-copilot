@@ -43,7 +43,7 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
   - Stack `docops-events` con regla EventBridge (`aws.s3` / `Object Created` / prefijo `documents/` → `processDocument`).
   - Scripts `typecheck:app`, `typecheck:backend`, `typecheck`, `build` y `test` verificados en `package.json`.
 - [x] **1.10 Shell mínima `src/` para compilar:** `src/main.tsx`, `src/App.tsx` y `src/index.css` con `@import "tailwindcss";` y bloque `@theme` de Tailwind CSS v4 definiendo los tokens Dark Cloud/FinOps para validar `npm run build`.
-- [ ] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `npx ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
+- [x] **1.11 Parada obligatoria — Despliegue Sandbox por el usuario:** Solicitar al usuario ejecutar `npx ampx sandbox --profile docops-dev` en su terminal y confirmar generación de `amplify_outputs.json` sin ciclos CloudFormation.
 
 ### Criterios de Verificación del Bloque 1
 - `npm run build` termina con código `0` y cero errores de TypeScript estricto.

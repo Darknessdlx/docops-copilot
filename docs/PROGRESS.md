@@ -10,8 +10,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 1 — Lotes 1A y 1B completados (puntos 1.1–1.10); pendiente Punto 1.11 (despliegue manual Sandbox)** |
-| **Estado actual** | Lote 1A + Lote 1B (puntos 1.1–1.10) completados con `npm run typecheck` (`exit 0`) y `npm run build` (`exit 0`) en verde; backend Amplify Gen 2 completo en `amplify/` (`auth`, `storage`, `data`, 4 Lambdas Node 22 y `backend.ts` con DAG sin ciclos) listo para Punto 1.11 (`npx ampx sandbox --profile docops-dev`) |
+| **Bloque activo** | **Bloque 1 completado (puntos 1.1–1.11); siguiente: Bloque 2 (Pipeline IA Serverless + Lambdas + Pruebas Puras)** |
+| **Estado actual** | Bloque 1 completado en `us-east-1` (Lotes 1A, 1B y 1C): CDK Bootstrap (`CDKToolkit`), sandbox Amplify Gen 2 desplegado en `414.343s`, `amplify_outputs.json` generado, 11/11 verificaciones AWS OK, suscripción SNS confirmada y smoke test real `S3 → EventBridge → process-document → CloudWatch` validado; listo para iniciar el **Bloque 2** |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -27,8 +27,9 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 - [x] Perfil `docops-dev` configurado en `us-east-1` (`aws sts get-caller-identity --profile docops-dev`)
 - [x] Invocación de prueba Bedrock verificada (`us.amazon.nova-lite-v1:0` y `us.amazon.nova-pro-v1:0`) — ambos respondieron `OK` en `us-east-1` (`Nova Lite`: 295 ms, `Nova Pro`: 530 ms)
 - [x] Disponibilidad de Amazon Textract verificada en `us-east-1` (Paso 6) — `GetDocumentTextDetection` y `GetExpenseAnalysis` activos tras habilitar cuenta de pago (sin `SubscriptionRequiredException`)
-- [ ] Primer `npx ampx sandbox --profile docops-dev` completado (Bloque 1)
-- [ ] Suscripción SNS `DocOpsAlertsTopic` confirmada en email (Bloque 1)
+- [x] CDK Bootstrap completado en `us-east-1` (stack `CDKToolkit`)
+- [x] Primer `npx ampx sandbox --profile docops-dev` completado (Bloque 1)
+- [x] Suscripción SNS `DocOpsAlertsTopic` confirmada en email (Bloque 1)
 - [ ] `.env.local` creado y usuarios demo sembrados en Cognito sandbox (Bloque 2)
 - [ ] App conectada en AWS Amplify Hosting `us-east-1` y usuarios sembrados en prod (Bloque 4)
 
@@ -39,7 +40,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | Bloque | Nombre | Estado | Fecha | `npm run build` | `npm run test` | Validación AWS real | Notas |
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | **0** | Ideación y Documentación Base | **Completado** | 2026-12-12 | N/A | N/A | N/A | `AGENTS.md` + 4 docs creados |
-| **1** | Scaffolding + Backend Core Amplify Gen 2 | En progreso (1.1–1.10 OK; pendiente 1.11) | 2026-12-12 | OK | — | 11/11 servicios OK (pendiente sandbox 1.11) | Lotes 1A y 1B (1.1–1.10) completados con typecheck y build en verde; listo para Punto 1.11 (`npx ampx sandbox --profile docops-dev`) |
+| **1** | Scaffolding + Backend Core Amplify Gen 2 | **Completado** | 2026-12-12 | OK | — | Sandbox `us-east-1` OK (11/11 + smoke test `S3→EB→Lambda→CW`) | Lotes 1A, 1B y 1C (1.1–1.11) completados; `auth`, `storage`, `data`, 4 Lambdas Node 22, SNS y EventBridge desplegados sin ciclos |
 | **2** | Pipeline IA Serverless + Lambdas + Tests Puros | Pendiente | — | — | — | — | — |
 | **3** | Frontend Dark Cloud/FinOps 100% Español | Pendiente | — | — | — | — | — |
 | **4** | Producción Amplify Hosting + Entregables | Pendiente | — | — | — | — | — |
@@ -62,7 +63,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 ---
 
 ### Bloque 1 — Scaffolding + Backend Core en Amplify Gen 2
-- **Estado:** En progreso (Lote 1A: 1.1–1.4 y 1.10; Lote 1B: 1.5–1.9 completados el 2026-12-12; pendiente Punto 1.11 — despliegue manual Sandbox)
+- **Estado:** Completado el 2026-12-12 (Lotes 1A, 1B y 1C / puntos 1.1–1.11)
 - **Archivos creados/modificados:**
   - Configuración raíz y scripts (Lote 1A + Lote 1B): `package.json` (scripts actualizados: `typecheck:app`, `typecheck:backend`, `typecheck`, `build`, `test`), `package-lock.json`, `.gitignore`, `.env.example`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `vite.config.ts`, `index.html`, `amplify/tsconfig.json`
   - Shell frontend (`src/`, Lote 1A): `src/vite-env.d.ts`, `src/index.css`, `src/main.tsx`, `src/App.tsx` (sin cambios en Lote 1B)
@@ -85,8 +86,12 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
     - `npm run build` (`npm run typecheck && vite build`): `BUILD_EXIT=0` (`vite v8.4.2` compiló `2214` módulos en `17.07s`: `dist/index.html` `0.91 kB`, `dist/assets/index-BGEGkKQA.css` `16.11 kB`, `dist/assets/index-CdoHupUp.js` `233.88 kB`).
     - `git status --short` (previo a actualizar `docs/`): únicamente `M package.json` (solo bloque `scripts`) y `?? amplify/` (14 archivos), con `src/` intacto y cero archivos prohibidos (`.env`, `.env.local`, `amplify_outputs.json`, `pnpm-lock.yaml`, `yarn.lock`).
     - Auditoría de seguridad y calidad Lote 1B: cero `any`, `@ts-ignore`, `@ts-expect-error`, mocks AWS, credenciales/ARNs hardcodeados, imports `$amplify/env/*`, `backend.addOutput(...)` ni emojis; `runtime: 22` y logging JSON (`format: 'json'`, `level: 'info'`, `retention: '2 weeks'`) en las 4 Lambdas; políticas IAM Bedrock (`foundation-model/*` + `inference-profile/*`), SNS, S3 (`GetObject`), Textract (`AnalyzeExpense`, `DetectDocumentText`) y regla `docops-events` verificadas.
-  - `npx ampx sandbox --profile docops-dev` (ejecutado por usuario): *(pendiente — Punto 1.11)*.
-- **Ajustes / bloqueos / pendientes para Punto 1.11 y Bloque 2:**
+  - Lote 1C (pre-flight local, fix `@auth` y Punto 1.11 en `us-east-1`):
+    - **Pre-flight local y fix `@auth` disjunto (commit `026f9e5`):** La síntesis CDK local detectó grupos estáticos repetidos en `Document` (`amplify/data/resource.ts`); se aplicaron reglas disjuntas (`allow.group('OPERATOR')` y `allow.group('FINANCE_APPROVER')`), tras lo cual `npm run typecheck` (`exit 0`), `npm run build` (`exit 0`, `2214` módulos en `1.87s`) y la síntesis CDK local aprobaron 7/7 comprobaciones con DAG sin ciclos (`auth`, `docops-alerts` → `storage` → `data` → `docops-events`, más los 8 sub-stacks de `data`) y limpieza de `.amplify\preflight`.
+    - **Despliegue manual Sandbox (`us-east-1`):** CDK Bootstrap (`CDKToolkit` en `CREATE_COMPLETE`), `npx ampx sandbox --profile docops-dev` completado en `414.343s`, `amplify_outputs.json` generado (ignorado en Git) y suscripción Email confirmada en `DocOpsAlertsTopic`.
+    - **Verificación AWS CLI read-only (11/11 criterios en verde):** CloudFormation (`CDKToolkit`, stack raíz `amplify-docopscopilot-...` y nested stacks `auth`, `docops-alerts`, `storage`, `data`, `docops-events` + 8 sub-stacks de `data` en `CREATE_COMPLETE` sin rollbacks), `amplify_outputs.json` (`us-east-1`, grupos `OPERATOR` y `FINANCE_APPROVER`, `AMAZON_COGNITO_USER_POOLS`), Cognito (grupos + trigger `PostConfirmation`), AppSync (`AMAZON_COGNITO_USER_POOLS` + `AWS_IAM`), DynamoDB (5 tablas `ACTIVE` y GSIs `ACTIVE`: `documentsByFileHash`, `documentsByVendorNormalized`, `copilotMessagesBySessionIdAndCreatedAt`, `gsi-Document.findings`, `gsi-Document.auditEvents`), 4 Lambdas (`nodejs22.x`, logs JSON, retención 14 días en CloudWatch Logs, `BEDROCK_*`/`ALERT_TOPIC_ARN` e IAM de mínimo privilegio), S3 (`EventBridgeConfiguration` activo), EventBridge (`DocOpsS3UploadRule` `ENABLED` hacia `process-document`), SNS (`DocOpsAlertsTopic`, `Protocol=email, Status=Confirmed`) e higiene Git limpia.
+    - **Smoke test vivo `S3 → EventBridge → process-document → CloudWatch` (con limpieza):** Carga de prueba UTF-8 (`20` bytes) en `documents/preflight-smoke/smoke.txt`, evento JSON `SKELETON_EVENT_RECEIVED` verificado en CloudWatch Logs (`documentId: "preflight-smoke"`, `fileName: "smoke.txt"`, `alertTopicConfigured: true`, `fastModelId: "us.amazon.nova-lite-v1:0"`, `reasoningModelId: "us.amazon.nova-pro-v1:0"`, `latencyMs: 1`) y limpieza inmediata confirmada (`s3 rm` + `list-objects-v2` con `KeyCount: 0`).
+- **Ajustes / bloqueos / pendientes para Bloque 2:**
   - **Migración `pnpm` → `npm` en Lote 1A:** `@aws-amplify/cli-core@2.2.7` lanzó `UnsupportedPackageManagerError: Amplify does not support PNPM on Windows.` al ejecutar `ampx --version` bajo `pnpm`. Se migró el proyecto a `npm 11.12.0` + `package-lock.json` (eliminando `.npmrc` y `pnpm-lock.yaml`) con `"engines"` y `"overrides"` acotado para `@aws-amplify/codegen-ui-react` (`react: "$react"`, `react-dom: "$react-dom"`) para React 19, validando `npm install` sin errores `ERESOLVE` y `npx ampx --version` con código `0`.
   - **Adaptaciones CDK y de esquema verificadas en Lote 1B (alineadas con `@aws-amplify/backend 1.25.1`):**
     1. **Reglas disjuntas en `StorageAccessBuilder` (`amplify/storage/resource.ts`):** El builder de acceso de Amplify Storage no expone `allow.group(...)` y rechaza repetir un grupo sobre el mismo prefijo `documents/*`; se aplicaron dos reglas disjuntas (`allow.groups(['OPERATOR']).to(['read', 'write'])` y `allow.groups(['FINANCE_APPROVER']).to(['read', 'write', 'delete'])`) sin `triggers` en `defineStorage`.
@@ -94,7 +99,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
     3. **Permisos de `postConfirmation`, configuración compartida sin `$amplify/env/*` y DAG `backend.ts`:** `amplify/auth/resource.ts` concede `['addUserToGroup', 'listGroupsForUser']` a `postConfirmation` para verificar `PostConfirmation_ConfirmSignUp` y `AdminListGroupsForUserCommand` antes de asignar `OPERATOR`; las funciones bajo `amplify/functions/` evitan importar `$amplify/env/*` (inexistente antes del primer sandbox) leyendo `process.env` vía `amplify/functions/shared/runtimeConfig.ts` con `amplify/tsconfig.json` estricto (`verbatimModuleSyntax`, `erasableSyntaxOnly`); y `amplify/backend.ts` conecta `docops-alerts`, `storage` (`eventBridgeEnabled: true`), `data` y `docops-events` sin llamadas `backend.addOutput(...)`.
   - Sin bloqueos de cuenta AWS (Amazon Textract quedó activo al migrar la cuenta nueva al plan de pago).
   - **Windows PATH:** AWS CLI v2 está en `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\` (ya en el `Path` de usuario); si una terminal abierta no reconoce `aws`, basta abrir una nueva sesión o reiniciar el IDE.
-  - **Próximo paso exacto:** **Punto 1.11 (manual por el usuario en PowerShell):** opcionalmente definir `$env:ALERT_EMAIL = "tu-correo@ejemplo.com"` y ejecutar `npx ampx sandbox --profile docops-dev` en `c:\dev\aws-hackaton` para desplegar los stacks en `us-east-1`, generar `amplify_outputs.json` sin ciclos CloudFormation y confirmar la suscripción de correo en Amazon SNS (si se definió `ALERT_EMAIL`), antes de iniciar el **Bloque 2**.
+  - **Próximo paso exacto:** **Bloque 2 — Pipeline IA Serverless + Lambdas + Pruebas Puras:** crear `.env.local` desde `.env.example`, implementar la capa pura compartida en `amplify/functions/shared/` con pruebas unitarias en `tests/unit/` (sin mocks de AWS SDK), completar los handlers reales (`process-document`, `copilot-chat`, `approval-action`), generar los documentos PNG demo en `public/demo-docs/` y sembrar las cuentas demo RBAC con `scripts/seed-demo-users.mjs`.
 
 ---
 

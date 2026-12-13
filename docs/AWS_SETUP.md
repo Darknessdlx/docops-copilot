@@ -106,12 +106,14 @@ Cuando el agente termine el Bloque 1 y te indique que el código base está list
 $env:ALERT_EMAIL = "tu-correo@ejemplo.com"
 npx ampx sandbox --profile docops-dev
 ```
-2. **Qué esperar la primera vez:**
-   - Si tu cuenta nunca ha usado CDK en `us-east-1`, Amplify te guiará para hacer el **CDK Bootstrap** inicial (~2–3 minutos).
+2. **Qué esperar la primera vez (CDK Bootstrap + Despliegue):**
+   - Si tu cuenta aún no tiene `CDKToolkit` en `us-east-1`, `npx ampx sandbox --profile docops-dev` se detendrá y abrirá `https://us-east-1.console.aws.amazon.com/amplify/create/bootstrap?region=us-east-1`. Inicia sesión como administrador, haz clic en **Initialize setup now**, espera a que el bootstrap alcance `CREATE_COMPLETE` (~2–3 minutos) y vuelve a ejecutar `npx ampx sandbox --profile docops-dev` en la misma terminal PowerShell.
    - Luego desplegará los stacks `auth`, `docops-alerts`, `storage`, `data` y `docops-events`, y generará automáticamente `amplify_outputs.json` en la raíz del proyecto.
+   - Cuando veas `[Sandbox] Watching for file changes...`, significa que el despliegue ya terminó y la terminal quedó en modo vigilancia escuchando cambios en `amplify/`.
 3. **Confirmar suscripción SNS:**
    - Si definiste `ALERT_EMAIL`, revisa tu bandeja de entrada (y Spam) buscando un correo de **AWS Notifications** con asunto *"AWS Notification - Subscription Confirmation"* y haz clic en **Confirm subscription**.
    - *(Si olvidaste definir `ALERT_EMAIL` antes del sandbox, puedes entrar luego a Consola AWS → **Amazon SNS** (`us-east-1`) → **Topics** → `DocOpsAlertsTopic` → **Create subscription** con protocolo `Email`.)*
+   - **Nota importante:** redefine `$env:ALERT_EMAIL = "tu-correo@ejemplo.com"` en cada nueva sesión de PowerShell antes de correr `npx ampx sandbox --profile docops-dev` para que CloudFormation conserve la suscripción Email dentro de `DocOpsAlertsTopic` (si se omite en una actualización posterior del sandbox, CDK no incluirá el recurso de suscripción gestionado).
 
 Deja esa terminal con `ampx sandbox` abierta mientras trabajas o vuélvela a iniciar cuando modifiques archivos de `amplify/`.
 
