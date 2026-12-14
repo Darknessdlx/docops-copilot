@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DocOps Copilot — Presentación Hackathon AWS + Código Facilito</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f6f5f0;
+        --paper-alt: #eceae2;
+        --paper-rule: #d8d5cc;
+        --ink: #111317;
+        --slate: #525763;
+        --muted: #737885;
+
+        --obsidian: #0e1116;
+        --obsidian-elevated: #151922;
+        --obsidian-rule: #262b36;
+        --offwhite: #f3f4f6;
+        --graphite: #9ca3af;
+
+        --emerald: #0f766e;
+        --emerald-light: #10b981;
+        --crimson: #b91c1c;
+        --crimson-light: #f43f5e;
+        --cobalt: #1d4ed8;
+        --cobalt-light: #60a5fa;
+
+        --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        --mono: 'IBM Plex Mono', 'Consolas', monospace;
+      }
+
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--sans);
+        background: #1a1d24;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .deck {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+        padding: 28px 0;
+      }
+
+      .slide {
+        width: 1280px;
+        height: 720px;
+        position: relative;
+        overflow: hidden;
+        padding: 40px 56px 56px 56px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        break-after: page;
+        page-break-after: always;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+
+      .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .slide--paper {
+        background: var(--paper);
+        color: var(--ink);
+      }
+
+      .slide--dark {
+        background: var(--obsidian);
+        color: var(--offwhite);
+      }
+
+      @media print {
+        html,
+        body {
+          background: none;
+        }
+        .deck {
+          display: block;
+          padding: 0;
+          gap: 0;
+        }
+        .slide {
+          box-shadow: none;
+          margin: 0;
+        }
+      }
+
+      /* Typographic primitives */
+      .mono {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .kicker {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .slide--dark .kicker {
+        color: var(--graphite);
+      }
+
+      .slide-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--paper-rule);
+        margin-bottom: 24px;
+      }
+
+      .slide--dark .slide-header {
+        border-bottom-color: var(--obsidian-rule);
+      }
+
+      .slide-title {
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        margin: 8px 0 0 0;
+      }
+
+      .slide-subtitle {
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--slate);
+        margin: 8px 0 0 0;
+      }
+
+      .slide--dark .slide-subtitle {
+        color: var(--graphite);
+      }
+
+      /* Footer folio */
+      .folio {
+        position: absolute;
+        left: 56px;
+        right: 56px;
+        bottom: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 10px;
+        border-top: 1px solid var(--paper-rule);
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .slide--dark .folio {
+        border-top-color: var(--obsidian-rule);
+        color: var(--graphite);
+      }
+
+      /* Cropped studio browser screenshots */
+      .shot-frame {
+        border: 1px solid var(--paper-rule);
+        background: #0b1120;
+        overflow: hidden;
+      }
+
+      .slide--dark .shot-frame {
+        border-color: var(--obsidian-rule);
+      }
+
+      .shot-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 12px;
+        background: #141820;
+        border-bottom: 1px solid #262b36;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: #9ca3af;
+      }
+
+      .shot-viewport {
+        overflow: hidden;
+        width: 100%;
+      }
+
+      .shot-viewport img.crop-edge {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin-top: -6.2%;
+      }
+
+      /* Slide 1: Cover */
+      .cover-grid {
+        display: grid;
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 44px;
+        align-items: center;
+        flex: 1;
+      }
+
+      .cover-title {
+        font-size: 58px;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1.04;
+        margin: 18px 0 18px 0;
+        color: var(--offwhite);
+      }
+
+      .cover-lead {
+        font-size: 17px;
+        line-height: 1.55;
+        color: #d1d5db;
+        max-width: 540px;
+        margin: 0 0 28px 0;
+      }
+
+      .cover-specs {
+        display: grid;
+        grid-template-columns: 0.9fr 1.25fr 0.95fr 1fr;
+        border-top: 1px solid var(--obsidian-rule);
+        border-bottom: 1px solid var(--obsidian-rule);
+        padding: 14px 0;
+        gap: 14px;
+      }
+
+      .cover-spec-val {
+        font-family: var(--mono);
+        font-size: 15.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        color: var(--offwhite);
+        margin: 0 0 3px 0;
+      }
+
+      .cover-spec-lbl {
+        font-size: 11px;
+        color: var(--graphite);
+        margin: 0;
+      }
+
+      /* Slide 2: Problem */
+      .problem-grid {
+        display: grid;
+        grid-template-columns: 0.78fr 1.22fr;
+        gap: 56px;
+        flex: 1;
+        align-items: start;
+        padding-top: 8px;
+      }
+
+      .editorial-quote {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1.24;
+        margin: 0 0 18px 0;
+      }
+
+      .ledger-list {
+        border-top: 1px solid var(--ink);
+      }
+
+      .ledger-row {
+        display: grid;
+        grid-template-columns: 52px 1fr;
+        gap: 20px;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--paper-rule);
+        align-items: start;
+      }
+
+      .ledger-num {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--crimson);
+        padding-top: 2px;
+      }
+
+      .ledger-row h3 {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        margin: 0 0 6px 0;
+      }
+
+      .ledger-row p {
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: var(--slate);
+        margin: 0;
+      }
+
+      /* Slide 3: Solution */
+      .solution-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+        flex: 1;
+        align-items: start;
+      }
+
+      .step-row {
+        display: grid;
+        grid-template-columns: 40px 1fr;
+        gap: 14px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--paper-rule);
+      }
+
+      .step-row:first-child {
+        border-top: 1px solid var(--ink);
+      }
+
+      .step-idx {
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--cobalt);
+        padding-top: 2px;
+      }
+
+      .step-row h4 {
+        font-size: 14.5px;
+        font-weight: 600;
+        margin: 0 0 4px 0;
+      }
+
+      .step-row p {
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--slate);
+        margin: 0;
+      }
+
+      /* Slide 4: Audit Ledger Table */
+      .audit-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 6px;
+      }
+
+      .audit-table th {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        text-align: left;
+        padding: 10px 12px;
+        border-top: 1px solid var(--ink);
+        border-bottom: 1px solid var(--ink);
+        background: var(--paper-alt);
+      }
+
+      .audit-table td {
+        padding: 16px 12px;
+        border-bottom: 1px solid var(--paper-rule);
+        font-size: 13px;
+        vertical-align: top;
+        line-height: 1.45;
+      }
+
+      .audit-table th.num,
+      .audit-table td.num {
+        text-align: right;
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tag {
+        display: inline-block;
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border: 1px solid currentColor;
+      }
+
+      .tag--crimson {
+        color: var(--crimson);
+        background: rgba(185, 28, 28, 0.06);
+      }
+
+      .tag--emerald {
+        color: var(--emerald);
+        background: rgba(15, 118, 110, 0.06);
+      }
+
+      .tag--amber {
+        color: #b45309;
+        background: rgba(180, 83, 9, 0.06);
+      }
+
+      .delta-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border-top: 1px solid var(--ink);
+        border-bottom: 1px solid var(--paper-rule);
+        margin-top: 22px;
+      }
+
+      .delta-cell {
+        padding: 14px 18px;
+        border-right: 1px solid var(--paper-rule);
+      }
+
+      .delta-cell:last-child {
+        border-right: none;
+      }
+
+      .delta-cell-lbl {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 0 0 6px 0;
+      }
+
+      .delta-cell-val {
+        font-family: var(--mono);
+        font-size: 20px;
+        font-weight: 600;
+        white-space: nowrap;
+        margin: 0;
+      }
+
+      /* Slide 5: Hero Inbox Dark */
+      .hero-shot-wrap {
+        border: 1px solid var(--obsidian-rule);
+        background: #0b1120;
+        overflow: hidden;
+        height: 416px;
+      }
+
+      .hero-shot-wrap img {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin-top: -6.15%;
+      }
+
+      .callout-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        border-top: 1px solid var(--obsidian-rule);
+        padding-top: 14px;
+        margin-top: 14px;
+      }
+
+      .callout-strip h4 {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--offwhite);
+        margin: 0 0 4px 0;
+      }
+
+      .callout-strip p {
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--graphite);
+        margin: 0;
+      }
+
+      /* Slide 6: 3-col RBAC + SNS */
+      .rbac-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr 252px;
+        gap: 24px;
+        flex: 1;
+        align-items: start;
+      }
+
+      .drawer-crop-box {
+        border: 1px solid var(--paper-rule);
+        background: #0b1120;
+        overflow: hidden;
+        height: 428px;
+      }
+
+      .drawer-crop-box img {
+        width: 183%;
+        max-width: none;
+        height: auto;
+        display: block;
+        margin-left: -83%;
+        margin-top: -11.3%;
+      }
+
+      .sns-crop-box {
+        border: 1px solid var(--paper-rule);
+        background: #121316;
+        overflow: hidden;
+        height: 428px;
+      }
+
+      .sns-crop-box img {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin-top: -18.5%;
+      }
+
+      .col-caption {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--paper-rule);
+      }
+
+      .col-caption h4 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 3px 0;
+      }
+
+      .col-caption p {
+        font-size: 11.5px;
+        line-height: 1.42;
+        color: var(--slate);
+        margin: 0;
+      }
+
+      /* Slide 7: Copilot */
+      .copilot-grid {
+        display: grid;
+        grid-template-columns: 1.48fr 0.92fr;
+        gap: 36px;
+        flex: 1;
+        align-items: start;
+      }
+
+      .spec-item {
+        padding: 13px 0;
+        border-bottom: 1px solid var(--paper-rule);
+      }
+
+      .spec-item:first-child {
+        border-top: 1px solid var(--ink);
+      }
+
+      .spec-item-k {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 0 0 4px 0;
+      }
+
+      .spec-item-v {
+        font-size: 13.5px;
+        font-weight: 600;
+        margin: 0 0 3px 0;
+      }
+
+      .spec-item-d {
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--slate);
+        margin: 0;
+      }
+
+      /* Slide 8: Architecture 11 services */
+      .arch-diagram-box {
+        border: 1px solid var(--paper-rule);
+        background: #ffffff;
+        padding: 10px 14px;
+      }
+
+      .services-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px 18px;
+        margin-top: 14px;
+        border-top: 1px solid var(--ink);
+        padding-top: 10px;
+      }
+
+      .svc-item {
+        font-size: 11.5px;
+        line-height: 1.35;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--paper-rule);
+      }
+
+      .svc-num {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        color: var(--cobalt);
+        margin-right: 5px;
+      }
+
+      .svc-name {
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .svc-role {
+        display: block;
+        color: var(--slate);
+        font-size: 11px;
+        margin-top: 2px;
+      }
+
+      /* Slide 9: Telemetry & FinOps */
+      .kpi-ledger {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border-top: 1px solid var(--ink);
+        border-bottom: 1px solid var(--paper-rule);
+        margin-bottom: 18px;
+      }
+
+      .kpi-cell {
+        padding: 10px 16px;
+        border-right: 1px solid var(--paper-rule);
+      }
+
+      .kpi-cell:last-child {
+        border-right: none;
+      }
+
+      .kpi-val {
+        font-family: var(--mono);
+        font-size: 24px;
+        font-weight: 600;
+        margin: 0 0 3px 0;
+      }
+
+      .kpi-lbl {
+        font-size: 11.5px;
+        color: var(--slate);
+        margin: 0;
+      }
+
+      .finops-split {
+        display: grid;
+        grid-template-columns: 0.88fr 1.12fr;
+        gap: 32px;
+        flex: 1;
+        align-items: start;
+      }
+
+      .route-bar-row {
+        margin-bottom: 14px;
+      }
+
+      .route-bar-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12.5px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+
+      .route-track {
+        height: 8px;
+        width: 100%;
+        background: var(--paper-alt);
+        border: 1px solid var(--paper-rule);
+      }
+
+      .route-fill {
+        height: 100%;
+      }
+
+      .telemetry-crop {
+        border: 1px solid var(--paper-rule);
+        background: #0b1120;
+        overflow: hidden;
+        height: 360px;
+      }
+
+      .telemetry-crop img {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin-top: 0;
+      }
+
+      /* Slide 10: Closing */
+      .closing-wrap {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .closing-title {
+        font-size: 46px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.08;
+        margin: 14px 0 18px 0;
+        max-width: 820px;
+      }
+
+      .links-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-top: 1px solid var(--obsidian-rule);
+        border-bottom: 1px solid var(--obsidian-rule);
+        margin: 14px 0 28px 0;
+      }
+
+      .link-cell {
+        padding: 16px 0;
+        padding-right: 24px;
+      }
+
+      .link-cell + .link-cell {
+        border-left: 1px solid var(--obsidian-rule);
+        padding-left: 28px;
+      }
+
+      .link-label {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--graphite);
+        margin: 0 0 5px 0;
+      }
+
+      .link-url {
+        font-family: var(--mono);
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--cobalt-light);
+        margin: 0;
+      }
+
+      .judge-steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 28px;
+      }
+
+      .judge-step {
+        border-top: 2px solid var(--obsidian-rule);
+        padding-top: 14px;
+      }
+
+      .judge-step-num {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--emerald-light);
+        margin: 0 0 6px 0;
+      }
+
+      .judge-step h4 {
+        font-size: 14.5px;
+        font-weight: 600;
+        margin: 0 0 6px 0;
+        color: var(--offwhite);
+      }
+
+      .judge-step p {
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--graphite);
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="deck">
+      <!-- SLIDE 1: PORTADA -->
+      <section class="slide slide--dark" aria-label="Portada">
+        <div class="slide-header">
+          <p class="kicker">HACKATHON AWS + CÓDIGO FACILITO · COPILOTOS INTELIGENTES</p>
+          <p class="kicker">REGIÓN US-EAST-1 · PRODUCCIÓN EN VIVO</p>
+        </div>
+
+        <div class="cover-grid">
+          <div>
+            <p class="kicker" style="color: #60a5fa">COPILOTO FINANCIERO Y CONTRACTUAL PARA PYMES</p>
+            <h1 class="cover-title">DocOps Copilot</h1>
+            <p class="cover-lead">
+              Plataforma serverless orientada a eventos sobre <strong>AWS Amplify Gen 2</strong> que
+              audita facturas contra contratos, bloquea reenvíos duplicados por SHA-256 con costo
+              cero en IA y exige aprobación RBAC real antes de liberar pagos.
+            </p>
+
+            <div class="cover-specs">
+              <div>
+                <p class="cover-spec-val">11 AWS</p>
+                <p class="cover-spec-lbl">Servicios integrados</p>
+              </div>
+              <div>
+                <p class="cover-spec-val">Nova Lite + Pro</p>
+                <p class="cover-spec-lbl">Model Routing Bedrock</p>
+              </div>
+              <div>
+                <p class="cover-spec-val">$0.0000</p>
+                <p class="cover-spec-lbl">Costo IA en duplicados</p>
+              </div>
+              <div>
+                <p class="cover-spec-val">214 / 214</p>
+                <p class="cover-spec-lbl">Pruebas puras (0 mocks)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="shot-frame">
+            <div class="shot-bar">
+              <span>main.d2t6gx5jglrwdx.amplifyapp.com</span>
+              <span style="color: #10b981">AppSync en vivo</span>
+            </div>
+            <div class="shot-viewport">
+              <img
+                class="crop-edge"
+                src="../screenshots/02-audit-inbox-live.jpg"
+                alt="Consola DocOps Copilot en producción tras auditar escenario demo"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · AWS Amplify Gen 2 · CDK TypeScript</span>
+          <span>01 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: EL PROBLEMA -->
+      <section class="slide slide--paper" aria-label="El problema">
+        <div class="slide-header">
+          <p class="kicker">01 / EL PROBLEMA EMPRESARIAL</p>
+          <p class="kicker">CUENTAS POR PAGAR EN PYMES</p>
+        </div>
+
+        <div class="problem-grid">
+          <div>
+            <h2 class="editorial-quote">
+              Tres fugas silenciosas erosionan la caja de una PyME sin dejar rastro en el ERP.
+            </h2>
+            <p class="slide-subtitle">
+              Los equipos administrativos revisan facturas y contratos en PDF de forma manual y aislada.
+              Cuando las validaciones dependen solo de memoria humana o prompts genéricos sin cruce
+              determinístico, los errores pasan directo a pago.
+            </p>
+            <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--paper-rule)">
+              <p class="kicker" style="margin-bottom: 6px">EL RETO TÉCNICO ADICIONAL</p>
+              <p style="font-size: 13px; line-height: 1.5; color: var(--slate); margin: 0">
+                Enviar cada PDF directo a un LLM grande es lento, caro y propenso a alucinaciones en
+                totales, impuestos y diferencias monetarias.
+              </p>
+            </div>
+          </div>
+
+          <div class="ledger-list">
+            <div class="ledger-row">
+              <span class="ledger-num">01</span>
+              <div>
+                <h3>Sobrecobros fuera del tope contractual</h3>
+                <p>
+                  Proveedores facturan tarifas superiores al límite mensual pactado o añaden cargos
+                  extra sin orden de compra previa. Sin cruce automático contra contratos previos, el
+                  excedente se aprueba como gasto normal.
+                </p>
+              </div>
+            </div>
+
+            <div class="ledger-row">
+              <span class="ledger-num">02</span>
+              <div>
+                <h3>Pagos duplicados y reproceso de cómputo</h3>
+                <p>
+                  Una misma factura reenviada por correo o cargada dos veces genera doble desembolso
+                  operativo y vuelve a consumir cuotas de OCR y tokens de IA generativa sin necesidad.
+                </p>
+              </div>
+            </div>
+
+            <div class="ledger-row">
+              <span class="ledger-num">03</span>
+              <div>
+                <h3>Cláusulas de renovación y falta de segregación RBAC</h3>
+                <p>
+                  Renovaciones automáticas a 60 días y penalizaciones del 25% pasan inadvertidas cuando
+                  quien carga documentos también puede aprobar pagos sin bitácora auditable.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Diagnóstico Financiero PyME</span>
+          <span>02 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: LA SOLUCIÓN -->
+      <section class="slide slide--paper" aria-label="La solución">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">02 / PROPUESTA DE VALOR</p>
+            <h2 class="slide-title">Extracción determinística, IA selectiva y gobierno en servidor</h2>
+          </div>
+          <p class="kicker">CERO MOCKS · CERO ALUCINACIONES ARITMÉTICAS</p>
+        </div>
+
+        <div class="solution-grid">
+          <div>
+            <div class="step-row">
+              <span class="step-idx">01</span>
+              <div>
+                <h4>Deduplicación SHA-256 O(1) antes de gastar IA</h4>
+                <p>
+                  Calcula la huella del archivo en Lambda y consulta DynamoDB
+                  (<span class="mono">listDocumentsByFileHash</span>). Todo duplicado se frena en
+                  <span class="mono">&lt;400 ms</span> con <span class="mono">$0.0000 USD</span> en OCR y LLM.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-row">
+              <span class="step-idx">02</span>
+              <div>
+                <h4>Extracción exacta con Amazon Textract + fallback PDF</h4>
+                <p>
+                  Usa <span class="mono">AnalyzeExpense</span> en facturas y
+                  <span class="mono">DetectDocumentText</span> en contratos. Si recibe un PDF
+                  multipágina, activa fallback nativo con Bedrock <span class="mono">Converse</span>.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-row">
+              <span class="step-idx">03</span>
+              <div>
+                <h4>Model Routing (Nova Lite + Nova Pro) y cruce matemático</h4>
+                <p>
+                  Nova Lite normaliza proveedor y fechas; Nova Pro audita cláusulas y riesgo mientras
+                  lógica pura en TypeScript valida <span class="mono">totalAmount &gt; contractMonthlyCap</span>.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-row">
+              <span class="step-idx">04</span>
+              <div>
+                <h4>RBAC real en Cognito + AppSync y alertas SNS</h4>
+                <p>
+                  Solo el grupo <span class="mono">FINANCE_APPROVER</span> puede aprobar o rechazar
+                  documentos. Cada riesgo alto o decisión dispara notificación por correo vía Amazon SNS.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="shot-frame">
+              <div class="shot-bar">
+                <span>main.d2t6gx5jglrwdx.amplifyapp.com</span>
+                <span>Amazon Cognito RBAC</span>
+              </div>
+              <div class="shot-viewport">
+                <img
+                  class="crop-edge"
+                  src="../screenshots/01-login-cognito-rbac.png"
+                  alt="Pantalla de acceso Cognito con roles Operador y Director de Finanzas"
+                />
+              </div>
+            </div>
+            <p style="font-size: 12px; line-height: 1.5; color: var(--slate); margin: 10px 0 0 0">
+              <strong>Acceso rápido real para evaluadores:</strong> las cuentas demo viven en
+              variables de entorno de AWS Amplify Hosting y ejecutan sesiones reales en Cognito
+              (<span class="mono">OPERATOR</span> vs <span class="mono">FINANCE_APPROVER</span>).
+            </p>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Pipeline Híbrido FinOps</span>
+          <span>03 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: CASO REAL AUDITADO EN PRODUCCIÓN -->
+      <section class="slide slide--paper" aria-label="Caso real auditado en producción">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">03 / EVIDENCIA EN PRODUCCIÓN · CLOUDHOSTING LATAM</p>
+            <h2 class="slide-title">Resultados medidos del Escenario Demo en AWS real</h2>
+          </div>
+          <p class="kicker">S3 → EVENTBRIDGE → TEXTRACT → BEDROCK → APPSYNC</p>
+        </div>
+
+        <table class="audit-table">
+          <thead>
+            <tr>
+              <th style="width: 24%">Documento procesado</th>
+              <th class="num" style="width: 15%">Monto / Tope</th>
+              <th style="width: 17%">Estado y riesgo</th>
+              <th class="num" style="width: 11%">Latencia</th>
+              <th class="num" style="width: 12%">Costo IA</th>
+              <th style="width: 21%">Hallazgo clave detectado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong>Contrato CloudHosting LATAM</strong><br />
+                <span class="mono" style="font-size: 11px; color: var(--muted)">Ref. CTR-CH-2026-001</span>
+              </td>
+              <td class="num">
+                <strong>$1,200.00 USD</strong><br />
+                <span style="font-size: 11px; color: var(--emerald)">Tope mensual</span>
+              </td>
+              <td><span class="tag tag--amber">ALTO · 75 / 100</span></td>
+              <td class="num">7.45 s</td>
+              <td class="num">$0.0044</td>
+              <td>Renovación automática a 60 días y penalización 25% por salida anticipada.</td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Factura CH-2026-0891</strong><br />
+                <span class="mono" style="font-size: 11px; color: var(--muted)">TEXTRACT_ANALYZE_EXPENSE</span>
+              </td>
+              <td class="num">
+                <strong>$1,550.00 USD</strong><br />
+                <span style="font-size: 11px; color: var(--crimson)">+$350.00 exceso</span>
+              </td>
+              <td><span class="tag tag--crimson">CRÍTICO · 90 / 100</span></td>
+              <td class="num">7.46 s</td>
+              <td class="num">$0.0136</td>
+              <td>
+                Sobrecobro contractual <strong>+29.17%</strong>, cargo adicional sin OC
+                (<span class="mono">$136.21</span>) y rechazo RBAC con alerta SNS.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>Factura CH-2026-0891 (reenvío)</strong><br />
+                <span class="mono" style="font-size: 11px; color: var(--muted)">SHA256_CACHE</span>
+              </td>
+              <td class="num">
+                <strong>$1,550.00 USD</strong><br />
+                <span style="font-size: 11px; color: var(--emerald)">Evitado</span>
+              </td>
+              <td><span class="tag tag--emerald">DUPLICADO · 95 / 100</span></td>
+              <td class="num">388 ms</td>
+              <td class="num" style="color: var(--emerald); font-weight: 600">$0.0000</td>
+              <td>
+                Interceptado en DynamoDB antes de Textract/Bedrock (<span class="mono">$0.0120</span> ahorro).
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="delta-strip">
+          <div class="delta-cell">
+            <p class="delta-cell-lbl">Tope contractual</p>
+            <p class="delta-cell-val">$1,200.00</p>
+          </div>
+          <div class="delta-cell">
+            <p class="delta-cell-lbl">Facturado</p>
+            <p class="delta-cell-val">$1,550.00</p>
+          </div>
+          <div class="delta-cell">
+            <p class="delta-cell-lbl">Sobrecobro bloqueado</p>
+            <p class="delta-cell-val" style="color: var(--crimson)">+$350.00 (+29.17%)</p>
+          </div>
+          <div class="delta-cell">
+            <p class="delta-cell-lbl">Costo IA en duplicado</p>
+            <p class="delta-cell-val" style="color: var(--emerald)">$0.0000 USD</p>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Valores medidos en us-east-1</span>
+          <span>04 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: CONSOLA EN PRODUCCIÓN -->
+      <section class="slide slide--dark" aria-label="Consola en vivo">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">04 / INTERFAZ PRODUCTIVA EN TIEMPO REAL</p>
+            <h2 class="slide-title" style="font-size: 28px">
+              Bandeja de auditoría en vivo mediante suscripciones AWS AppSync
+            </h2>
+          </div>
+          <p class="kicker" style="color: #10b981">ESCENARIO DEMO 3 / 3 COMPLETADO</p>
+        </div>
+
+        <div class="hero-shot-wrap">
+          <img
+            src="../screenshots/02-audit-inbox-live.jpg"
+            alt="Bandeja en vivo de DocOps Copilot mostrando los 3 documentos auditados"
+          />
+        </div>
+
+        <div class="callout-strip">
+          <div>
+            <h4>Suscripción única <span class="mono">observeQuery()</span></h4>
+            <p>
+              Cada cambio de estado (<span class="mono">Subido → Hash → OCR → Bedrock</span>) se
+              emite desde Lambda hacia AppSync y refresca KPIs y filas sin recargar la página.
+            </p>
+          </div>
+          <div>
+            <h4>Escenario Demo real con 1 clic</h4>
+            <p>
+              Sube 3 PNGs reales de <span class="mono">public/demo-docs/</span> a Amazon S3 en orden
+              secuencial para demostrar el cruce contractual y la detección de duplicados.
+            </p>
+          </div>
+          <div>
+            <h4>Trazabilidad económica por documento</h4>
+            <p>
+              Cada fila expone monto vs. tope, puntaje de riesgo, motor OCR empleado, latencia exacta
+              en milisegundos y costo acumulado de IA en USD.
+            </p>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Dark FinOps Workspace · main.d2t6gx5jglrwdx.amplifyapp.com</span>
+          <span>05 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: RBAC + SNS REAL -->
+      <section class="slide slide--paper" aria-label="Control RBAC y alerta SNS">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">05 / SEGURIDAD RBAC Y NOTIFICACIONES EJECUTIVAS</p>
+            <h2 class="slide-title">Segregación de funciones verificada en servidor y alerta real SNS</h2>
+          </div>
+          <p class="kicker">COGNITO GROUPS + APPSYNC + AMAZON SNS</p>
+        </div>
+
+        <div class="rbac-grid">
+          <div>
+            <div class="drawer-crop-box">
+              <img
+                src="../screenshots/03-drawer-duplicate-rbac-lock.jpg"
+                alt="Drawer del duplicado mostrando bloqueo RBAC para Operador"
+              />
+            </div>
+            <div class="col-caption">
+              <h4>Rol <span class="mono">OPERATOR</span> bloqueado</h4>
+              <p>
+                Puede cargar archivos y revisar evidencia, pero AppSync bloquea
+                <span class="mono">decideDocumentApproval</span> en servidor.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <div class="drawer-crop-box">
+              <img
+                src="../screenshots/04-drawer-overcharge-rejected.jpg"
+                alt="Drawer del sobrecobro rechazado por Director de Finanzas"
+              />
+            </div>
+            <div class="col-caption">
+              <h4>Rol <span class="mono">FINANCE_APPROVER</span> decide</h4>
+              <p>
+                Contrasta <span class="mono">$1,550 vs $1,200</span>, rechaza con comentario y
+                graba <span class="mono">AuditEvent</span> inmutable.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <div class="sns-crop-box">
+              <img
+                src="../screenshots/07-sns-email-alert.jpg"
+                alt="Correo real de alerta enviado por Amazon SNS tras rechazo"
+              />
+            </div>
+            <div class="col-caption">
+              <h4>Correo real Amazon SNS</h4>
+              <p>
+                4 alertas entregadas y confirmadas en CloudWatch Logs (<span class="mono">SNS_ALERT_PUBLISHED</span>).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Autorización Cognito / AppSync IAM</span>
+          <span>06 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: COPILOTO IA -->
+      <section class="slide slide--paper" aria-label="Copiloto IA">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">06 / COPILOTO CONVERSACIONAL GROUNDED</p>
+            <h2 class="slide-title">Respuestas trazables con citas clicables sobre Amazon Nova Pro</h2>
+          </div>
+          <p class="kicker">LAMBDA COPILOT-CHAT · GROUNDING DYNAMODB</p>
+        </div>
+
+        <div class="copilot-grid">
+          <div class="shot-frame">
+            <div class="shot-bar">
+              <span>Copiloto IA · Sesiones persistentes en DynamoDB</span>
+              <span style="color: #60a5fa">us.amazon.nova-pro-v1:0</span>
+            </div>
+            <div class="shot-viewport">
+              <img
+                class="crop-edge"
+                src="../screenshots/05-copilot-nova-pro-citations.jpg"
+                alt="Copiloto IA respondiendo con cifras reales y 3 citas clicables"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div class="spec-item">
+              <p class="spec-item-k">Métrica del turno real en producción</p>
+              <p class="spec-item-v mono">4.96 s · 3,097 tokens (2,519 in / 578 out)</p>
+              <p class="spec-item-d">
+                Consulta global de cartera que detecta simultáneamente el sobrecobro de +$350.00 USD,
+                el cargo sin OC de $136.21 USD + IVA y las cláusulas del contrato.
+              </p>
+            </div>
+
+            <div class="spec-item">
+              <p class="spec-item-k">Grounding estricto contra inventario real</p>
+              <p class="spec-item-v">Cero referencias inventadas</p>
+              <p class="spec-item-d">
+                La Lambda <span class="mono">copilot-chat</span> valida cada cita contra
+                <span class="mono">knownDocuments</span> recuperados desde AppSync y DynamoDB antes
+                de responder al frontend.
+              </p>
+            </div>
+
+            <div class="spec-item">
+              <p class="spec-item-k">Navegación directa al documento origen</p>
+              <p class="spec-item-v">3 fuentes documentales clicables</p>
+              <p class="spec-item-d">
+                Un clic en cualquier chip de fuente abre al instante el
+                <span class="mono">DocumentDetailDrawer</span> con el documento original en S3.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Amazon Bedrock Converse API</span>
+          <span>07 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: ARQUITECTURA 11 SERVICIOS -->
+      <section class="slide slide--paper" aria-label="Arquitectura de 11 servicios AWS">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">07 / ARQUITECTURA SERVERLESS EN AWS AMPLIFY GEN 2</p>
+            <h2 class="slide-title">11 servicios AWS integrados mediante un DAG CDK sin ciclos</h2>
+          </div>
+          <p class="kicker">5 STACKS: AUTH · DOCOPS-ALERTS · STORAGE · DATA · DOCOPS-EVENTS</p>
+        </div>
+
+        <div class="arch-diagram-box">
+          <svg
+            viewBox="0 0 1140 284"
+            width="100%"
+            height="278"
+            xmlns="http://www.w3.org/2000/svg"
+            style="display: block; font-family: 'Inter', sans-serif"
+          >
+            <defs>
+              <marker
+                id="arr"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#111317" />
+              </marker>
+              <marker
+                id="arrMuted"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#737885" />
+              </marker>
+            </defs>
+
+            <!-- Client & Hosting -->
+            <rect x="12" y="96" width="166" height="68" fill="#0E1116" stroke="#111317" />
+            <text x="24" y="121" fill="#F3F4F6" font-size="12" font-weight="600">01 Amplify Hosting</text>
+            <text x="24" y="139" fill="#9CA3AF" font-size="10.5">React 19 + Vite + Tailwind</text>
+            <text x="24" y="153" fill="#60A5FA" font-size="9.5" font-family="IBM Plex Mono, monospace">HTTPS + Gen 2 IaC</text>
+
+            <!-- Cognito -->
+            <rect x="218" y="14" width="184" height="58" fill="#F6F5F0" stroke="#111317" />
+            <text x="230" y="37" fill="#111317" font-size="11.5" font-weight="600">02 Amazon Cognito</text>
+            <text x="230" y="54" fill="#525763" font-size="10">OPERATOR / FINANCE_APPROVER</text>
+
+            <!-- S3 -->
+            <rect x="218" y="102" width="184" height="58" fill="#F6F5F0" stroke="#111317" />
+            <text x="230" y="125" fill="#111317" font-size="11.5" font-weight="600">03 Amazon S3</text>
+            <text x="230" y="142" fill="#525763" font-size="10">documents/{id}/{archivo}</text>
+
+            <!-- AppSync -->
+            <rect x="218" y="192" width="184" height="62" fill="#F6F5F0" stroke="#111317" />
+            <text x="230" y="215" fill="#111317" font-size="11.5" font-weight="600">08 AWS AppSync</text>
+            <text x="230" y="232" fill="#525763" font-size="10">GraphQL + observeQuery() WS</text>
+            <text x="230" y="246" fill="#1D4ED8" font-size="9.5" font-family="IBM Plex Mono, monospace">Cognito + IAM Auth</text>
+
+            <!-- EventBridge -->
+            <rect x="444" y="102" width="154" height="58" fill="#ECEAE2" stroke="#111317" />
+            <text x="456" y="125" fill="#111317" font-size="11.5" font-weight="600">04 EventBridge</text>
+            <text x="456" y="142" fill="#525763" font-size="10">Regla Object Created</text>
+
+            <!-- Lambdas -->
+            <rect x="638" y="88" width="210" height="72" fill="#0E1116" stroke="#111317" />
+            <text x="650" y="112" fill="#F3F4F6" font-size="11.5" font-weight="600">05 Lambda: process-document</text>
+            <text x="650" y="129" fill="#9CA3AF" font-size="10">SHA-256 · OCR · Routing · Cruce</text>
+            <text x="650" y="146" fill="#10B981" font-size="9.5" font-family="IBM Plex Mono, monospace">Node 22 · 512 MB · 120s</text>
+
+            <rect x="638" y="186" width="210" height="68" fill="#0E1116" stroke="#111317" />
+            <text x="650" y="208" fill="#F3F4F6" font-size="11.5" font-weight="600">05 Lambdas: copilot &amp; approval</text>
+            <text x="650" y="226" fill="#9CA3AF" font-size="10">Citas grounded + Guard RBAC</text>
+            <text x="650" y="242" fill="#60A5FA" font-size="9.5" font-family="IBM Plex Mono, monospace">post-confirmation en auth</text>
+
+            <!-- AI & Outputs -->
+            <rect x="896" y="12" width="232" height="52" fill="#F6F5F0" stroke="#111317" />
+            <text x="908" y="34" fill="#111317" font-size="11.5" font-weight="600">06 Amazon Textract</text>
+            <text x="908" y="50" fill="#525763" font-size="10">AnalyzeExpense + DetectDocumentText</text>
+
+            <rect x="896" y="78" width="232" height="56" fill="#F6F5F0" stroke="#1D4ED8" />
+            <text x="908" y="100" fill="#111317" font-size="11.5" font-weight="600">07 Amazon Bedrock</text>
+            <text x="908" y="116" fill="#525763" font-size="10">Nova Lite + Nova Pro + PDF Fallback</text>
+
+            <rect x="896" y="148" width="232" height="52" fill="#F6F5F0" stroke="#0F766E" />
+            <text x="908" y="170" fill="#111317" font-size="11.5" font-weight="600">09 Amazon DynamoDB</text>
+            <text x="908" y="186" fill="#525763" font-size="10">5 tablas + GSIs FileHash / Vendor / Chat</text>
+
+            <rect x="896" y="214" width="112" height="52" fill="#F6F5F0" stroke="#B91C1C" />
+            <text x="906" y="236" fill="#111317" font-size="11" font-weight="600">10 Amazon SNS</text>
+            <text x="906" y="252" fill="#525763" font-size="9.5">Alertas Email</text>
+
+            <rect x="1016" y="214" width="112" height="52" fill="#ECEAE2" stroke="#737885" />
+            <text x="1025" y="236" fill="#111317" font-size="11" font-weight="600">11 CloudWatch</text>
+            <text x="1025" y="252" fill="#525763" font-size="9.5">Logs JSON 14d</text>
+
+            <!-- Connectors -->
+            <path d="M 178 112 L 200 112 L 200 43 L 216 43" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 178 131 L 216 131" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 178 148 L 200 148 L 200 223 L 216 223" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+
+            <path d="M 402 131 L 442 131" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 598 131 L 636 131" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 402 223 L 636 223" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+
+            <path d="M 848 104 L 872 104 L 872 38 L 894 38" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 848 118 L 894 118" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 848 138 L 872 138 L 872 174 L 894 174" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 848 206 L 882 206 L 882 106 L 894 106" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 848 232 L 894 232" fill="none" stroke="#111317" stroke-width="1.2" marker-end="url(#arr)" />
+            <path d="M 848 244 L 872 244 L 872 272 L 1072 272 L 1072 267" fill="none" stroke="#737885" stroke-width="1.1" stroke-dasharray="3,3" marker-end="url(#arrMuted)" />
+          </svg>
+        </div>
+
+        <div class="services-grid">
+          <div class="svc-item">
+            <span class="svc-num">01</span><span class="svc-name">Amplify Hosting + Gen 2</span>
+            <span class="svc-role">CI/CD oficial (<span class="mono">amplify.yml</span>) e IaC TypeScript.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">02</span><span class="svc-name">Amazon Cognito</span>
+            <span class="svc-role">User Pool, grupos RBAC y trigger post-confirmación.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">03</span><span class="svc-name">Amazon S3</span>
+            <span class="svc-role">Almacenamiento cifrado y URLs firmadas.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">04</span><span class="svc-name">Amazon EventBridge</span>
+            <span class="svc-role">Bus desacoplado S3 → Lambda sin ciclos CDK.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">05</span><span class="svc-name">AWS Lambda</span>
+            <span class="svc-role">4 funciones Node 22 con lógica pura aislada.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">06</span><span class="svc-name">Amazon Textract</span>
+            <span class="svc-role">OCR exacto de facturas y contratos.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">07</span><span class="svc-name">Amazon Bedrock</span>
+            <span class="svc-role">Nova Lite + Nova Pro + fallback PDF multimodal.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">08</span><span class="svc-name">AWS AppSync</span>
+            <span class="svc-role">GraphQL IAM/Cognito y suscripciones en vivo.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">09</span><span class="svc-name">Amazon DynamoDB</span>
+            <span class="svc-role">5 tablas y GSIs para dedup O(1) y cruce.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">10</span><span class="svc-name">Amazon SNS</span>
+            <span class="svc-role">Alertas Email de sobrecobro, duplicado y rechazo.</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-num">11</span><span class="svc-name">Amazon CloudWatch</span>
+            <span class="svc-role">Logs JSON por etapa, latencia y tokens.</span>
+          </div>
+          <div class="svc-item" style="background: var(--paper-alt); padding: 4px 8px">
+            <span class="svc-num">IaC</span><span class="svc-name">14/14 Stacks CREATE_COMPLETE</span>
+            <span class="svc-role">Desplegado en N. Virginia (<span class="mono">us-east-1</span>).</span>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Arquitectura CDK sin ciclos</span>
+          <span>08 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: TELEMETRÍA FINOPS Y CALIDAD -->
+      <section class="slide slide--paper" aria-label="Telemetría FinOps y calidad técnica">
+        <div class="slide-header">
+          <div>
+            <p class="kicker">08 / OBSERVABILIDAD FINOPS Y RIGOR INGENIERIL</p>
+            <h2 class="slide-title">Economía unitaria medible por documento y pruebas sin mocks</h2>
+          </div>
+          <p class="kicker">MÉTRICAS REALES CAPTURADAS EN PRODUCCIÓN</p>
+        </div>
+
+        <div class="kpi-ledger">
+          <div class="kpi-cell">
+            <p class="kpi-val" style="color: var(--emerald)">35.5%</p>
+            <p class="kpi-lbl">Ahorro caché SHA-256 ($0.0120 vs $0.0218 IA)</p>
+          </div>
+          <div class="kpi-cell">
+            <p class="kpi-val">2.42 s</p>
+            <p class="kpi-lbl">Latencia promedio por etapa (6 eventos)</p>
+          </div>
+          <div class="kpi-cell">
+            <p class="kpi-val">9,538</p>
+            <p class="kpi-lbl">Tokens trazados (7,348 entrada · 2,190 salida)</p>
+          </div>
+          <div class="kpi-cell">
+            <p class="kpi-val">214 / 214</p>
+            <p class="kpi-lbl">Pruebas Vitest puras (21 suites · 0 mocks)</p>
+          </div>
+        </div>
+
+        <div class="finops-split">
+          <div>
+            <p class="kicker" style="margin-bottom: 12px; color: var(--ink)">
+              DISTRIBUCIÓN DE MODEL ROUTING EN PRODUCCIÓN
+            </p>
+
+            <div class="route-bar-row">
+              <div class="route-bar-head">
+                <span>Amazon Nova Pro (Auditoría + Copiloto)</span>
+                <span class="mono">50.0% · 3 inv. · $0.0216</span>
+              </div>
+              <div class="route-track">
+                <div class="route-fill" style="width: 50%; background: var(--cobalt)"></div>
+              </div>
+            </div>
+
+            <div class="route-bar-row">
+              <div class="route-bar-head">
+                <span>Amazon Nova Lite (Normalización rápida)</span>
+                <span class="mono">33.3% · 2 inv. · $0.0002</span>
+              </div>
+              <div class="route-track">
+                <div class="route-fill" style="width: 33.3%; background: #0284c7"></div>
+              </div>
+            </div>
+
+            <div class="route-bar-row">
+              <div class="route-bar-head">
+                <span>Caché SHA-256 (Interceptado sin IA)</span>
+                <span class="mono" style="color: var(--emerald)">16.7% · 0 tokens · +$0.0120 ahorro</span>
+              </div>
+              <div class="route-track">
+                <div class="route-fill" style="width: 16.7%; background: var(--emerald)"></div>
+              </div>
+            </div>
+
+            <div style="margin-top: 22px; border-top: 1px solid var(--ink); padding-top: 12px">
+              <p class="kicker" style="margin-bottom: 8px; color: var(--ink)">ESTÁNDARES DE CALIDAD</p>
+              <p style="font-size: 12.5px; line-height: 1.55; color: var(--slate); margin: 0">
+                <strong>TypeScript estricto</strong> (<span class="mono">strict: true</span>, cero
+                <span class="mono">any</span>, cero supresiones), lógica pura desacoplada de SDKs AWS,
+                validación E2E real sobre Amplify Hosting y despliegue reproducible con
+                <span class="mono">npm ci</span>.
+              </p>
+            </div>
+          </div>
+
+          <div class="telemetry-crop">
+            <img
+              src="../screenshots/06-telemetry-aws-11-services.jpg"
+              alt="Panel de Telemetría AWS y FinOps en producción"
+            />
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Costo promedio por documento: $0.0073 USD</span>
+          <span>09 / 10</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: CIERRE / PRUEBA PARA EL JURADO -->
+      <section class="slide slide--dark" aria-label="Prueba en vivo y cierre">
+        <div class="slide-header">
+          <p class="kicker">09 / EVALUACIÓN EN VIVO EN PRODUCCIÓN</p>
+          <p class="kicker" style="color: #10b981">LISTO PARA AUDITAR EN &lt; 2 MINUTOS</p>
+        </div>
+
+        <div class="closing-wrap">
+          <p class="kicker" style="color: #60a5fa">SIN MOCKS · 100% SERVERLESS EN US-EAST-1</p>
+          <h2 class="closing-title">
+            Infraestructura real, impacto financiero medible y verificación inmediata.
+          </h2>
+
+          <div class="links-bar">
+            <div class="link-cell">
+              <p class="link-label">Aplicación en Producción (AWS Amplify Hosting)</p>
+              <p class="link-url">https://main.d2t6gx5jglrwdx.amplifyapp.com</p>
+            </div>
+            <div class="link-cell">
+              <p class="link-label">Repositorio GitHub (IaC + Lambdas + Frontend + Tests)</p>
+              <p class="link-url">https://github.com/Darknessdlx/docops-copilot</p>
+            </div>
+          </div>
+
+          <div class="judge-steps">
+            <div class="judge-step">
+              <p class="judge-step-num">PASO 01 · OPERADOR</p>
+              <h4>Acceso rápido y Escenario Demo</h4>
+              <p>
+                Entra como Operador y pulsa <strong>Escenario Demo (3 archivos)</strong>. Observa
+                en vivo el sobrecobro <span class="mono">+$350.00 USD</span>, el duplicado en
+                <span class="mono">388 ms</span> y el bloqueo RBAC en el detalle.
+              </p>
+            </div>
+
+            <div class="judge-step">
+              <p class="judge-step-num">PASO 02 · DIRECTOR DE FINANZAS</p>
+              <h4>Aprobación RBAC y Alerta SNS</h4>
+              <p>
+                Cierra sesión, entra como Director de Finanzas y rechaza la factura con comentario.
+                Verifica el registro inmutable de auditoría y la notificación real vía SNS.
+              </p>
+            </div>
+
+            <div class="judge-step">
+              <p class="judge-step-num">PASO 03 · COPILOTO Y FINOPS</p>
+              <h4>Nova Pro + Telemetría 11 Servicios</h4>
+              <p>
+                Consulta los riesgos pendientes en <strong>Copiloto IA</strong>, haz clic en una
+                cita documental y revisa los costos y latencias reales en <strong>Telemetría AWS</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="folio">
+          <span>DocOps Copilot · Hackathon AWS + Código Facilito · us-east-1</span>
+          <span>10 / 10</span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
