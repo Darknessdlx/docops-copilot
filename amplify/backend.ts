@@ -10,6 +10,7 @@ import { data } from './data/resource';
 import { processDocument } from './functions/process-document/resource';
 import { copilotChat } from './functions/copilot-chat/resource';
 import { approvalAction } from './functions/approval-action/resource';
+import { resetWorkspace } from './functions/reset-workspace/resource';
 
 const backend = defineBackend({
   auth,
@@ -18,6 +19,7 @@ const backend = defineBackend({
   processDocument,
   copilotChat,
   approvalAction,
+  resetWorkspace,
 });
 
 // Stack dedicado de alertas SNS para mantener un DAG sin ciclos entre stacks.
@@ -73,6 +75,29 @@ backend.copilotChat.resources.lambda.addToRolePolicy(bedrockPolicy);
 
 backend.approvalAction.resources.lambda.addToRolePolicy(snsPolicy);
 backend.approvalAction.addEnvironment('ALERT_TOPIC_ARN', alertsTopic.topicArn);
+
+const resetLambda = backend.resetWorkspace.resources.lambda;
+resetLambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['s3:ListBucket'],
+    resources: [backend.storage.resources.bucket.bucketArn],
+    conditions: {
+      StringLike: {
+        's3:prefix': ['documents/*'],
+      },
+    },
+  }),
+);
+resetLambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['s3:DeleteObject'],
+    resources: [`${backend.storage.resources.bucket.bucketArn}/documents/*`],
+  }),
+);
+backend.resetWorkspace.addEnvironment(
+  'DOCUMENTS_BUCKET_NAME',
+  backend.storage.resources.bucket.bucketName,
+);
 
 // Stack dedicado para la regla EventBridge S3 -> Lambda (depende de storage y data en un solo sentido).
 const eventsStack = backend.createStack('docops-events');

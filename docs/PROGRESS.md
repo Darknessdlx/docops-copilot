@@ -10,8 +10,8 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 4 completado — Proyecto 100% desplegado en producción (`us-east-1`) y entregables listos** |
-| **Estado actual** | Bloques 0–4 completados el 2026-12-13: despliegue productivo en **AWS Amplify Hosting Gen 2** (`us-east-1`, `https://main.d2t6gx5jglrwdx.amplifyapp.com`) con `14/14` stacks CloudFormation en `CREATE_COMPLETE`, cuentas RBAC sembradas en Cognito prod vía `--user-pool-id`, smoke test E2E en URL pública verificado (`OPERATOR` + Escenario Demo `3/3` + `+$350.00 USD` sobrecobro + `388 ms / $0.0000 USD` dedup SHA-256 + `FINANCE_APPROVER` rechazo con `4` alertas SNS confirmadas en CloudWatch Logs y Gmail + Copiloto Nova Pro con `3` citas + Telemetría Recharts de `11` servicios AWS), `21/21` suites Vitest (`214/214`), `npm run build` en verde, `README.md` completo con `7` capturas reales y guion de video demo `docs/video-demo-script.md` listos |
+| **Bloque activo** | **Post-Bloque 4 — Reinicio de Entorno (`reset-workspace`), Creador PNG Interactivo y Entornos AWS Limpios (`2026-12-14`)** |
+| **Estado actual** | **Producción y Sandbox limpios en cero (`0` registros en 5 tablas DynamoDB y `0` objetos S3 en `documents/`)** para que los jueces inicien la prueba desde cero. Se agregaron: (1) Lambda `reset-workspace` + mutación `resetDemoWorkspace` (`OPERATOR` y `FINANCE_APPROVER`) + UI `Reiniciar entorno` / `Reiniciar y ejecutar desde cero` + CLI `scripts/reset-workspace.mjs`; y (2) Creador interactivo de facturas/contratos PNG reales vía HTML5 `<canvas>` en `UploadModal` (`3` plantillas rápidas, chips de proveedores en bandeja, cálculo IVA `16%`, descarga `.png` y envío directo a S3 → Textract → Bedrock). `23/23` suites Vitest (`231/231`), `npm run build` (`3783` módulos, `20.18s`) y `node --check scripts/reset-workspace.mjs` en verde. Pendiente únicamente `git push` a `main` para desplegar la nueva Lambda/UI en Amplify Hosting (`npx ampx sandbox --profile docops-dev` si se prueba localmente). |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
@@ -191,6 +191,28 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
     4. **Telemetría AWS (`Recharts`):** `6` eventos registrados, latencia promedio `2.42 s`, `9,538` tokens (`$0.0218 USD` costo IA real vs. `$0.0120 USD` ahorro caché = `35.5%` ahorro), distribución `Nova Lite 33.3% / Nova Pro 50.0% / Caché SHA-256 16.7%` y `11/11` servicios AWS activos.
   - **`npm run test` y `npm run build`:** verificados en verde (`21/21` suites Vitest, `214/214` pruebas puras, `0` `vi.mock`, `typecheck` + `vite build` limpios).
 - **Próximo paso exacto:** commitear y subir el **Lote 4C** a `main` en GitHub, y grabar el video demo de `3:00` minutos siguiendo `docs/video-demo-script.md`.
+
+---
+
+### Actualización Post-Hackathon — Reinicio de Entorno y Creador Interactivo PNG (`2026-12-14`)
+- **Estado:** Completado el 2026-12-14; entornos **Producción** y **Sandbox** limpiados en cero para inicio limpio del jurado.
+- **Archivos creados:**
+  - Backend Amplify Gen 2: `amplify/functions/reset-workspace/resource.ts`, `amplify/functions/reset-workspace/resetHelpers.ts`, `amplify/functions/reset-workspace/handler.ts`
+  - Frontend (lógica y UI): `src/lib/workspaceReset.ts`, `src/components/documents/ResetWorkspaceModal.tsx`, `src/lib/documentBuilder.ts`, `src/lib/documentCanvasRenderer.ts`
+  - Script CLI operativo: `scripts/reset-workspace.mjs`
+  - Pruebas unitarias puras (`0` mocks AWS): `tests/unit/resetWorkspaceHelpers.test.ts` (`9` pruebas) y `tests/unit/documentBuilder.test.ts` (`8` pruebas)
+- **Archivos modificados:** `amplify/data/resource.ts` (`ResetWorkspaceResponse` y mutación `resetDemoWorkspace` para `OPERATOR` y `FINANCE_APPROVER`), `amplify/backend.ts` (permisos `s3:ListBucket` con condición `s3:prefix: ['documents/*']`, `s3:DeleteObject` sobre `documents/*` y `DOCUMENTS_BUCKET_NAME`), `src/hooks/useDocumentUploadQueue.ts` (`enqueueGeneratedFile`), `src/hooks/useDemoKitRunner.ts` (`confirmPreflightAfterReset`), `src/components/documents/UploadModal.tsx`, `src/components/documents/DemoKitBanner.tsx`, `src/App.tsx`, `package.json` (`reset:workspace`), `docs/ARCHITECTURE.md`, `README.md` y `docs/PROGRESS.md`.
+- **Resultados de verificación:**
+  - `node --check scripts/reset-workspace.mjs` y `node scripts/reset-workspace.mjs --help`: salida `0`.
+  - `npm run test`: salida `0` — **`23/23` suites (`231/231` pruebas puras en verde, `0` fallos, `0` skipped, `0` `vi.mock`)**.
+  - `npm run build`: salida `0` (`typecheck:app`, `typecheck:backend`, `typecheck:tests` y `vite v8.4.2` con `3783` módulos transformados en `20.18s`).
+  - **Limpieza real en AWS (`node scripts/reset-workspace.mjs --target all --profile docops-dev`):**
+    - **PROD (`amplify-d2t6gx5jglrwdx-main-branch-59334c08bc`):** eliminados `6` `AuditFinding`, `4` `AuditEvent`, `2` `CopilotMessage`, `6` `TelemetryMetric`, `3` `Document` y `3` objetos en S3 (`documents/*`) → **todos verificados en `0`**.
+    - **SANDBOX (`amplify-docopscopilot-darkn-sandbox-5b47ebe161`):** eliminados `13` `AuditFinding`, `9` `AuditEvent`, `8` `CopilotMessage`, `14` `TelemetryMetric`, `3` `Document` y `3` objetos en S3 (`documents/*`) → **todos verificados en `0`**.
+    - Cuentas Cognito (`OPERATOR` / `FINANCE_APPROVER`) y suscripciones SNS intactas.
+- **Próximo paso exacto:**
+  1. Hacer `git add`, `git commit` y `git push origin main` para desplegar la nueva Lambda `reset-workspace` y el Creador interactivo PNG en **AWS Amplify Hosting**.
+  2. *(Opcional en desarrollo local)* Ejecutar `npx ampx sandbox --profile docops-dev` en terminal manual si se quiere probar `resetDemoWorkspace` contra el sandbox local.
 
 ---
 

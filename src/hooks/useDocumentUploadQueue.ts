@@ -16,6 +16,7 @@ export interface QueuedUploadItem {
   readonly fileName: string;
   readonly fileSize: number;
   readonly documentType: DocOpsDocumentType;
+  readonly title?: string;
   readonly status: UploadQueueItemStatus;
   readonly progressPercent: number;
   readonly documentId?: string;
@@ -27,6 +28,11 @@ export interface UseDocumentUploadQueueResult {
   readonly activeUploadCount: number;
   readonly hasClearableItems: boolean;
   readonly enqueueFiles: (fileList: FileList | null, documentType: DocOpsDocumentType) => void;
+  readonly enqueueGeneratedFile: (
+    file: File,
+    documentType: DocOpsDocumentType,
+    title?: string,
+  ) => void;
   readonly clearCompleted: () => void;
 }
 
@@ -116,6 +122,7 @@ export function useDocumentUploadQueue(uploadedByEmail: string): UseDocumentUplo
             fileName: current.fileName,
             mimeTypeHint: validation.mimeType,
             documentType: current.documentType,
+            ...(current.title ? { title: current.title } : {}),
             uploadedByEmail: uploadedByEmailRef.current,
             onProgress: (update) => {
               if (!isMountedRef.current) {
@@ -198,6 +205,27 @@ export function useDocumentUploadQueue(uploadedByEmail: string): UseDocumentUplo
     [processQueue],
   );
 
+  const enqueueGeneratedFile = useCallback(
+    (file: File, documentType: DocOpsDocumentType, title?: string) => {
+      const normalizedTitle = title?.trim();
+      const task: QueuedUploadItem = {
+        queueId: globalThis.crypto.randomUUID(),
+        file,
+        fileName: file.name,
+        fileSize: file.size,
+        documentType,
+        ...(normalizedTitle ? { title: normalizedTitle } : {}),
+        status: 'VALIDATING',
+        progressPercent: 0,
+      };
+
+      pendingQueueRef.current.push(task);
+      setQueueItems((prev) => [task, ...prev]);
+      void processQueue();
+    },
+    [processQueue],
+  );
+
   const clearCompleted = useCallback(() => {
     setQueueItems((prev) =>
       prev.filter((item) => item.status !== 'SUBMITTED' && item.status !== 'ERROR'),
@@ -220,6 +248,7 @@ export function useDocumentUploadQueue(uploadedByEmail: string): UseDocumentUplo
     activeUploadCount,
     hasClearableItems,
     enqueueFiles,
+    enqueueGeneratedFile,
     clearCompleted,
   };
 }

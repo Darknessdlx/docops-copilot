@@ -2,6 +2,7 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { processDocument } from '../functions/process-document/resource';
 import { copilotChat } from '../functions/copilot-chat/resource';
 import { approvalAction } from '../functions/approval-action/resource';
+import { resetWorkspace } from '../functions/reset-workspace/resource';
 
 const schema = a
   .schema({
@@ -30,6 +31,17 @@ const schema = a
       reviewComment: a.string().required(),
       reviewedAt: a.datetime().required(),
       auditEventId: a.id(),
+    }),
+
+    ResetWorkspaceResponse: a.customType({
+      documentsDeleted: a.integer().required(),
+      findingsDeleted: a.integer().required(),
+      auditEventsDeleted: a.integer().required(),
+      copilotMessagesDeleted: a.integer().required(),
+      telemetryMetricsDeleted: a.integer().required(),
+      s3ObjectsDeleted: a.integer().required(),
+      resetByEmail: a.string().required(),
+      resetAt: a.datetime().required(),
     }),
 
     Document: a
@@ -181,11 +193,18 @@ const schema = a
       .returns(a.ref('ApprovalResponse'))
       .authorization((allow) => [allow.group('FINANCE_APPROVER')])
       .handler(a.handler.function(approvalAction)),
+
+    resetDemoWorkspace: a
+      .mutation()
+      .returns(a.ref('ResetWorkspaceResponse'))
+      .authorization((allow) => [allow.groups(['OPERATOR', 'FINANCE_APPROVER'])])
+      .handler(a.handler.function(resetWorkspace)),
   })
   .authorization((allow) => [
     allow.resource(processDocument),
     allow.resource(copilotChat),
     allow.resource(approvalAction),
+    allow.resource(resetWorkspace),
   ]);
 
 export type Schema = ClientSchema<typeof schema>;

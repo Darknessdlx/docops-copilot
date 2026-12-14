@@ -4,7 +4,7 @@
 [![Region us-east-1](https://img.shields.io/badge/AWS_Region-us--east--1-232F3E?style=flat-square&logo=amazonaws&logoColor=white)](https://main.d2t6gx5jglrwdx.amplifyapp.com)
 [![Amazon Bedrock](https://img.shields.io/badge/Amazon_Bedrock-Nova_Lite_%2B_Nova_Pro-0EA5E9?style=flat-square)](https://main.d2t6gx5jglrwdx.amplifyapp.com)
 [![React 19 + TypeScript](https://img.shields.io/badge/React_19-TypeScript_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://main.d2t6gx5jglrwdx.amplifyapp.com)
-[![Tests Vitest](https://img.shields.io/badge/Vitest-214%2F214_Pruebas_Puras-10B981?style=flat-square)](https://main.d2t6gx5jglrwdx.amplifyapp.com)
+[![Tests Vitest](https://img.shields.io/badge/Vitest-231%2F231_Pruebas_Puras-10B981?style=flat-square)](https://main.d2t6gx5jglrwdx.amplifyapp.com)
 
 > **Demo en producción (AWS Amplify Hosting `us-east-1`):** https://main.d2t6gx5jglrwdx.amplifyapp.com  
 > **Vertical:** Copilotos inteligentes — Auditoría Financiera, Contractual y Control FinOps para PyMEs (*Hackathon AWS + Código Facilito*)
@@ -60,6 +60,10 @@ Abre la aplicación desplegada en **`us-east-1`**:
 4. **Inspeccionar Telemetría AWS y FinOps:**
    - Entra a la pestaña **Telemetría AWS** para revisar la distribución de *Model Routing* (**Amazon Nova Lite** vs. **Amazon Nova Pro** vs. **Caché SHA-256**), latencias promedio/máximas, comparativa **Costo IA vs. Ahorro por Deduplicación** y el mapa en vivo de los **11 servicios AWS integrados**.
 
+5. **Seguir probando o reiniciar el entorno desde cero (Post-Demo):**
+   - **Crear facturas y contratos reales en 1 clic:** abre **Cargar documento → Crear factura / contrato**, elige una plantilla rápida (*Factura con sobrecobro*, *Factura dentro del contrato* o *Contrato nuevo proveedor*) o personaliza proveedor/montos/cláusulas. La app genera un PNG nítido vía HTML5 `<canvas>` y puedes enviarlo directo a **Amazon S3** para atravesar el pipeline real (`EventBridge → Textract → Bedrock → AppSync → SNS`) o descargarlo como `.png` para probar duplicación SHA-256.
+   - **Reiniciar entorno desde la app:** haz clic en **Reiniciar entorno** (o **Reiniciar y ejecutar desde cero** si ya existen documentos demo previos) para limpiar en AWS los 5 modelos de AppSync/DynamoDB y los archivos en S3 (`documents/*`), conservando las cuentas Cognito y suscripciones SNS. También está disponible por CLI mediante `npm run reset:workspace -- --target all --profile docops-dev`.
+
 ---
 
 ## 3. Arquitectura Serverless en AWS (11 Servicios Integrados)
@@ -110,7 +114,7 @@ Para evitar ciclos CloudFormation entre `storage` y `data` al combinar triggers 
 | **2** | **Amazon Cognito** | User Pool por email, grupos `OPERATOR` y `FINANCE_APPROVER`, y Lambda trigger [`post-confirmation`](amplify/auth/post-confirmation/handler.ts) | Identidad segura y asignación automática del rol base al confirmar cuenta. |
 | **3** | **Amazon S3** | Bucket `docopsDocuments` con reglas RBAC disjuntas sobre `documents/{id}/{file}` y URLs firmadas para preview | Almacenamiento cifrado con emisión directa de eventos hacia EventBridge. |
 | **4** | **Amazon EventBridge** | Stack `docops-events` con regla `Object Created` (`prefix: 'documents/'`) hacia `process-document` | Desacoplamiento total entre carga S3 y pipeline IA sin ciclos CloudFormation. |
-| **5** | **AWS Lambda** | 4 funciones Node.js 22: `post-confirmation`, `process-document`, `copilot-chat` y `approval-action` | Ejecución serverless *scale-to-zero* con módulos de dominio puro testeables. |
+| **5** | **AWS Lambda** | 5 funciones Node.js 22: `post-confirmation`, `process-document`, `copilot-chat`, `approval-action` y `reset-workspace` | Ejecución serverless *scale-to-zero* con módulos de dominio puro testeables. |
 | **6** | **Amazon Textract** | `AnalyzeExpenseCommand` para facturas y `DetectDocumentTextCommand` para contratos | Extracción OCR exacta de montos, impuestos y líneas sin alucinaciones del LLM. |
 | **7** | **Amazon Bedrock** | `ConverseCommand` con *Model Routing*: `us.amazon.nova-lite-v1:0` + `us.amazon.nova-pro-v1:0` + fallback PDF multipágina | Optimización costo/latencia, auditoría de cláusulas y Copiloto IA con citas. |
 | **8** | **AWS AppSync** | API GraphQL con autorización dual Cognito User Pools + IAM (`getAppSyncClient()`) y `observeQuery()` | Suscripciones WebSocket en tiempo real y bloqueo RBAC real en `decideDocumentApproval`. |
@@ -196,7 +200,7 @@ El repositorio **no utiliza mocks de AWS SDK (`0` `vi.mock`)**: Vitest prueba ú
 npm run test
 npm run build
 ```
-- `npm run test`: ejecuta **`21/21` suites (`214/214` pruebas en verde)** cubriendo SHA-256, normalización de proveedores, cálculo FinOps, parseo defensivo Bedrock, cruce Contrato vs. Factura, helpers de las 3 Lambdas, validación del script de siembra y lógica pura de UI/telemetría.
+- `npm run test`: ejecuta **`23/23` suites (`231/231` pruebas en verde)** cubriendo SHA-256, normalización de proveedores, cálculo FinOps, parseo defensivo Bedrock, cruce Contrato vs. Factura, helpers de las Lambdas (incluyendo `reset-workspace`), validación del script de siembra, creador interactivo PNG y lógica pura de UI/telemetría.
 - `npm run build`: ejecuta `typecheck:app`, `typecheck:backend`, `typecheck:tests` (TypeScript estricto `strict: true`, cero `any` y cero supresiones) y `vite build` hacia `dist/`.
 
 ### Despliegue Productivo en AWS Amplify Hosting Gen 2
@@ -219,23 +223,25 @@ docops-copilot/
 │   ├── backend.ts                           # Ensamblaje CDK sin ciclos (auth, docops-alerts, storage, data, docops-events)
 │   ├── auth/                                # Cognito User Pool, grupos RBAC y trigger post-confirmation
 │   ├── storage/                             # Bucket S3 docopsDocuments con políticas disjuntas
-│   ├── data/                                # Esquema AppSync + DynamoDB GSIs + custom mutations askCopilot / decideDocumentApproval
+│   ├── data/                                # Esquema AppSync + DynamoDB GSIs + custom mutations askCopilot / decideDocumentApproval / resetDemoWorkspace
 │   └── functions/
 │       ├── shared/                          # Lógica pura compartida (hash, vendor, crossCheck, bedrockParser, costCalculator, appsyncClient)
 │       ├── process-document/                # Pipeline S3 -> SHA-256 -> Dedup -> Textract/PDF -> Bedrock Model Routing -> AppSync + SNS
 │       ├── copilot-chat/                    # Copiloto Nova Pro con grounding de cartera y citas verificadas
-│       └── approval-action/                 # Validación RBAC en servidor FINANCE_APPROVER + AuditEvent + SNS
+│       ├── approval-action/                 # Validación RBAC en servidor FINANCE_APPROVER + AuditEvent + SNS
+│       └── reset-workspace/                 # Limpieza real AppSync/DynamoDB + S3 documents/* para reiniciar demos desde cero
 ├── src/
 │   ├── contexts/AuthContext.tsx             # Sesión real Cognito + extracción de grupos RBAC
 │   ├── hooks/                               # Suscripción única observeQuery, cola S3, Kit Demo, detalle y sesión de Copiloto
-│   ├── lib/                                 # Formateadores FinOps, métricas KPI, etapas de pipeline, telemetría y políticas
-│   └── components/                          # LoginView, WorkspaceShell, KpiStrip, DemoKitBanner, UploadModal, PipelineTable, Drawer, Copilot, Telemetry
+│   ├── lib/                                 # Formateadores FinOps, métricas KPI, etapas de pipeline, creador PNG, reset y telemetría
+│   └── components/                          # LoginView, WorkspaceShell, KpiStrip, DemoKitBanner, UploadModal, ResetWorkspaceModal, PipelineTable, Drawer, Copilot, Telemetry
 ├── public/demo-docs/                        # 3 documentos PNG reales de alta resolución para prueba en 1 clic
 ├── scripts/
 │   ├── generate-demo-docs.mjs               # Generador PNG puro en Node.js sin binarios nativos
+│   ├── reset-workspace.mjs                  # Limpieza CLI por entorno (sandbox/prod/all) vía CloudFormation + DynamoDB + S3
 │   ├── seed-demo-users.mjs                  # Siembra idempotente Cognito (sandbox o --user-pool-id de producción)
 │   └── seedDemoUsersConfig.mjs              # Módulo puro de parseo CLI/env y precedencia de destino
-├── tests/unit/                              # 21 suites Vitest (214 pruebas puras sin mocks de AWS)
+├── tests/unit/                              # 23 suites Vitest (231 pruebas puras sin mocks de AWS)
 └── docs/
     ├── ARCHITECTURE.md                      # Especificación técnica, DAG CDK, esquema AppSync y tarifas FinOps
     ├── AWS_SETUP.md                         # Guía paso a paso AWS CLI, IAM Service Role y variables de entorno

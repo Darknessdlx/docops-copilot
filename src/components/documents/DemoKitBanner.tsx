@@ -8,6 +8,7 @@ import {
   CopyCheck,
   Loader2,
   Play,
+  RotateCcw,
   StopCircle,
   X,
   XCircle,
@@ -19,6 +20,8 @@ import { getDocumentTypeLabel } from '../../lib/formatters';
 
 export interface DemoKitBannerProps {
   readonly runner: UseDemoKitRunnerResult;
+  readonly onResetAndRunDemo?: () => Promise<void>;
+  readonly isResetting?: boolean;
 }
 
 function getStepStatusBadge(status: DemoStepState['status']): {
@@ -61,7 +64,11 @@ function renderStepStatusIcon(status: DemoStepState['status']): ReactElement {
  * Banda inline compacta para mostrar el progreso en vivo del Escenario Demo Real
  * únicamente cuando está activo, esperando confirmación o recién finalizado.
  */
-export function DemoKitBanner({ runner }: DemoKitBannerProps): ReactElement | null {
+export function DemoKitBanner({
+  runner,
+  onResetAndRunDemo,
+  isResetting = false,
+}: DemoKitBannerProps): ReactElement | null {
   const [isStepsOpen, setIsStepsOpen] = useState(true);
 
   if (!runner.isBannerVisible) {
@@ -226,21 +233,40 @@ export function DemoKitBanner({ runner }: DemoKitBannerProps): ReactElement | nu
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap shrink-0 items-center gap-2">
+            {onResetAndRunDemo ? (
+              <button
+                type="button"
+                disabled={isResetting || isRunning}
+                onClick={() => {
+                  void onResetAndRunDemo();
+                }}
+                className="finops-press inline-flex items-center gap-1.5 rounded-md bg-status-critical px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isResetting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{isResetting ? 'Reiniciando...' : 'Reiniciar y ejecutar desde cero'}</span>
+              </button>
+            ) : null}
             <button
               type="button"
+              disabled={isResetting || isRunning}
               onClick={() => {
                 void confirmPreflightContinue();
               }}
-              className="finops-press inline-flex items-center gap-1.5 rounded-md border border-status-warn/50 bg-status-warn/20 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-status-warn/30 cursor-pointer"
+              className="finops-press inline-flex items-center gap-1.5 rounded-md border border-status-warn/50 bg-status-warn/20 px-3 py-1.5 text-xs font-semibold text-amber-50 hover:bg-status-warn/30 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Continuar de todos modos</span>
             </button>
             <button
               type="button"
+              disabled={isResetting || isRunning}
               onClick={cancelPreflight}
-              className="finops-press rounded-md border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
+              className="finops-press rounded-md border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancelar
             </button>

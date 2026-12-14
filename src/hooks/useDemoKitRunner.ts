@@ -33,6 +33,7 @@ export interface UseDemoKitRunnerResult {
   readonly cancelledNotice: string | null;
   readonly startDemo: () => Promise<void>;
   readonly confirmPreflightContinue: () => Promise<void>;
+  readonly confirmPreflightAfterReset: (resetAction: () => Promise<void>) => Promise<void>;
   readonly cancelPreflight: () => void;
   readonly cancelWait: () => void;
   readonly dismissBanner: () => void;
@@ -243,6 +244,26 @@ export function useDemoKitRunner(
     });
   }, [executeScenario, pendingPreflight, runLockedTask]);
 
+  const confirmPreflightAfterReset = useCallback(
+    async (resetAction: () => Promise<void>): Promise<void> => {
+      if (!pendingPreflight || runningLockRef.current) {
+        return;
+      }
+
+      const assets = pendingPreflight.assets;
+
+      await runLockedTask(async (controller) => {
+        await resetAction();
+        if (controller.signal.aborted || !isMountedRef.current) {
+          return;
+        }
+        setPendingPreflight(null);
+        await executeScenario(assets, controller);
+      });
+    },
+    [executeScenario, pendingPreflight, runLockedTask],
+  );
+
   const cancelPreflight = useCallback((): void => {
     setPendingPreflight(null);
     setRunState(null);
@@ -283,6 +304,7 @@ export function useDemoKitRunner(
     cancelledNotice,
     startDemo,
     confirmPreflightContinue,
+    confirmPreflightAfterReset,
     cancelPreflight,
     cancelWait,
     dismissBanner,

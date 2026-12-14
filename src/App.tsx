@@ -1,10 +1,13 @@
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   Loader2,
   Play,
   RefreshCw,
+  RotateCcw,
   UploadCloud,
+  X,
 } from 'lucide-react';
 import { LoginView } from './components/auth/LoginView';
 import { CopilotPanel } from './components/copilot/CopilotPanel';
@@ -12,6 +15,7 @@ import { KpiStrip } from './components/dashboard/KpiStrip';
 import { DemoKitBanner } from './components/documents/DemoKitBanner';
 import { DocumentDetailDrawer } from './components/documents/DocumentDetailDrawer';
 import { DocumentPipelineTable } from './components/documents/DocumentPipelineTable';
+import { ResetWorkspaceModal } from './components/documents/ResetWorkspaceModal';
 import { UploadModal } from './components/documents/UploadModal';
 import { DocOpsBrandMark } from './components/layout/DocOpsBrandMark';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
@@ -20,8 +24,10 @@ import { useAuth, type AuthUser } from './contexts/AuthContext';
 import { useDemoKitRunner } from './hooks/useDemoKitRunner';
 import { useDocOpsData } from './hooks/useDocOpsData';
 import { useDocumentUploadQueue } from './hooks/useDocumentUploadQueue';
+import { extractExistingVendors } from './lib/documentBuilder';
 import { computeFinOpsKpis } from './lib/kpiMetrics';
 import type { DocOpsActiveView } from './lib/types';
+import { executeWorkspaceReset, formatResetSummaryMessage } from './lib/workspaceReset';
 
 interface AuthenticatedWorkspaceProps {
   readonly user: AuthUser;
@@ -35,6 +41,11 @@ function AuthenticatedWorkspace({
   const [activeView, setActiveView] = useState<DocOpsActiveView>('audit');
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isResettingWorkspace, setIsResettingWorkspace] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [workspaceResetVersion, setWorkspaceResetVersion] = useState(0);
 
   const {
     documents,
@@ -59,6 +70,11 @@ function AuthenticatedWorkspace({
     [documents, findings, telemetryMetrics],
   );
 
+  const existingVendors = useMemo(
+    () => extractExistingVendors(documents),
+    [documents],
+  );
+
   const selectedDocument = useMemo(
     () =>
       selectedDocumentId
@@ -74,6 +90,59 @@ function AuthenticatedWorkspace({
   const closeDocument = useCallback(() => {
     setSelectedDocumentId(null);
   }, []);
+
+  const performWorkspaceReset = useCallback(
+    async (options?: { readonly clearDemoBanner?: boolean }): Promise<void> => {
+      setIsResettingWorkspace(true);
+      setResetError(null);
+      setResetNotice(null);
+
+      try {
+        const summary = await executeWorkspaceReset();
+        setSelectedDocumentId(null);
+        uploadQueue.clearCompleted();
+
+        if (options?.clearDemoBanner !== false) {
+          demoRunner.cancelPreflight();
+          demoRunner.dismissBanner();
+        }
+
+        try {
+          window.localStorage.removeItem(`docops_copilot_session_id:${user.userId}`);
+        } catch {
+          // Ignorar restricciones de almacenamiento local del navegador.
+        }
+
+        setWorkspaceResetVersion((prev) => prev + 1);
+        setResetNotice(formatResetSummaryMessage(summary));
+        setIsResetModalOpen(false);
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : 'No se pudo reiniciar el entorno en AWS.';
+        setResetError(message);
+        throw err;
+      } finally {
+        setIsResettingWorkspace(false);
+      }
+    },
+    [demoRunner, uploadQueue, user.userId],
+  );
+
+  const handleConfirmModalReset = useCallback(async (): Promise<void> => {
+    try {
+      await performWorkspaceReset({ clearDemoBanner: true });
+    } catch {
+      // El mensaje queda visible dentro de ResetWorkspaceModal.
+    }
+  }, [performWorkspaceReset]);
+
+  const handleResetAndRunDemo = useCallback(async (): Promise<void> => {
+    await demoRunner.confirmPreflightAfterReset(async () => {
+      await performWorkspaceReset({ clearDemoBanner: false });
+    });
+  }, [demoRunner, performWorkspaceReset]);
+
+  const canResetWorkspace = documents.length > 0 || telemetryMetrics.length > 0;
 
   return (
     <WorkspaceShell
@@ -137,6 +206,21 @@ function AuthenticatedWorkspace({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {canResetWorkspace ? (
+                  <button
+                    type="button"
+                    disabled={demoRunner.isLocked || isResettingWorkspace}
+                    onClick={() => {
+                      setResetError(null);
+                      setIsResetModalOpen(true);
+                    }}
+                    className="finops-press inline-flex h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-slate-300 hover:border-status-critical/50 hover:text-rose-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span>Reiniciar entorno</span>
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(true)}
@@ -153,9 +237,10 @@ function AuthenticatedWorkspace({
 
                 <button
                   type="button"
-                  disabled={demoRunner.isLocked}
+                  disabled={demoRunner.isLocked || isResettingWorkspace}
                   aria-busy={demoRunner.isRunning}
                   onClick={() => {
+                    setResetNotice(null);
                     void demoRunner.startDemo();
                   }}
                   className="finops-press inline-flex h-9 items-center gap-1.5 rounded-md bg-accent-indigo px-3.5 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
@@ -175,9 +260,33 @@ function AuthenticatedWorkspace({
               </div>
             </header>
 
+            {resetNotice ? (
+              <div
+                role="status"
+                className="flex items-center justify-between gap-3 rounded-lg border border-status-ok/35 bg-status-ok/10 px-4 py-2.5 text-xs text-emerald-100"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-status-ok" aria-hidden="true" />
+                  <span>{resetNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResetNotice(null)}
+                  aria-label="Ocultar notificación de reinicio"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-emerald-200/80 hover:bg-status-ok/15 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+
             <KpiStrip summary={summary} isLoading={isLoading} />
 
-            <DemoKitBanner runner={demoRunner} />
+            <DemoKitBanner
+              runner={demoRunner}
+              onResetAndRunDemo={handleResetAndRunDemo}
+              isResetting={isResettingWorkspace}
+            />
 
             {!isUploadModalOpen && uploadQueue.activeUploadCount > 0 ? (
               <div
@@ -222,6 +331,7 @@ function AuthenticatedWorkspace({
 
         {activeView === 'copilot' ? (
           <CopilotPanel
+            key={workspaceResetVersion}
             userId={user.userId}
             documents={documents}
             onOpenDocument={openDocument}
@@ -243,8 +353,22 @@ function AuthenticatedWorkspace({
         onClose={() => setIsUploadModalOpen(false)}
         queueItems={uploadQueue.queueItems}
         hasClearableItems={uploadQueue.hasClearableItems}
+        existingVendors={existingVendors}
         onEnqueueFiles={uploadQueue.enqueueFiles}
+        onEnqueueGeneratedFile={uploadQueue.enqueueGeneratedFile}
         onClearCompleted={uploadQueue.clearCompleted}
+      />
+
+      <ResetWorkspaceModal
+        isOpen={isResetModalOpen}
+        isResetting={isResettingWorkspace}
+        errorMessage={resetError}
+        onConfirmReset={handleConfirmModalReset}
+        onClose={() => {
+          if (!isResettingWorkspace) {
+            setIsResetModalOpen(false);
+          }
+        }}
       />
 
       <DocumentDetailDrawer

@@ -12,7 +12,7 @@
 | 2 | **Amazon Cognito** | User Pool con login por email, grupos RBAC (`OPERATOR`, `FINANCE_APPROVER`) y trigger `post-confirmation`. | Uso AWS (35%), Impacto (25%) |
 | 3 | **Amazon S3** | Almacenamiento cifrado de facturas/contratos (`documents/{documentId}/{fileName}`) con emisión de eventos a EventBridge y URLs firmadas para preview. | Uso AWS (35%), Escalabilidad |
 | 4 | **Amazon EventBridge** | Bus de eventos que escucha `Object Created` en el bucket S3 y dispara asíncronamente `process-document` sin ciclos CloudFormation. | Uso AWS (35%), Innovación (desacoplamiento) |
-| 5 | **AWS Lambda** | 4 funciones Node.js/TypeScript: `post-confirmation`, `process-document`, `copilot-chat` y `approval-action`. | Uso AWS (35%), Scale-to-zero |
+| 5 | **AWS Lambda** | 5 funciones Node.js/TypeScript: `post-confirmation`, `process-document`, `copilot-chat`, `approval-action` y `reset-workspace`. | Uso AWS (35%), Scale-to-zero |
 | 6 | **Amazon Textract** | `AnalyzeExpense` para facturas (campos, montos, impuestos, partidas) y `DetectDocumentText` para contratos. | Uso AWS (35%), Innovación (cero alucinaciones aritméticas) |
 | 7 | **Amazon Bedrock** | `ConverseCommand` con *Model Routing*: **Amazon Nova Lite** (`us.amazon.nova-lite-v1:0`) para normalización rápida y **Amazon Nova Pro** (`us.amazon.nova-pro-v1:0`) para auditoría de riesgos, cruce Contrato vs. Factura, fallback PDF multipágina y Copiloto con citas. | Uso AWS (35%), Innovación (25%), Impacto (25%) |
 | 8 | **AWS AppSync** | API GraphQL tipada con suscripciones en tiempo real (`observeQuery`) y autorización combinada Cognito Groups + IAM (para Lambdas). | Uso AWS (35%), UX en vivo |
@@ -195,6 +195,7 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { processDocument } from '../functions/process-document/resource';
 import { copilotChat } from '../functions/copilot-chat/resource';
 import { approvalAction } from '../functions/approval-action/resource';
+import { resetWorkspace } from '../functions/reset-workspace/resource';
 
 const schema = a
   .schema({
@@ -223,6 +224,17 @@ const schema = a
       reviewComment: a.string().required(),
       reviewedAt: a.datetime().required(),
       auditEventId: a.id(),
+    }),
+
+    ResetWorkspaceResponse: a.customType({
+      documentsDeleted: a.integer().required(),
+      findingsDeleted: a.integer().required(),
+      auditEventsDeleted: a.integer().required(),
+      copilotMessagesDeleted: a.integer().required(),
+      telemetryMetricsDeleted: a.integer().required(),
+      s3ObjectsDeleted: a.integer().required(),
+      resetByEmail: a.string().required(),
+      resetAt: a.datetime().required(),
     }),
 
     Document: a
@@ -374,11 +386,18 @@ const schema = a
       .returns(a.ref('ApprovalResponse'))
       .authorization((allow) => [allow.group('FINANCE_APPROVER')])
       .handler(a.handler.function(approvalAction)),
+
+    resetDemoWorkspace: a
+      .mutation()
+      .returns(a.ref('ResetWorkspaceResponse'))
+      .authorization((allow) => [allow.groups(['OPERATOR', 'FINANCE_APPROVER'])])
+      .handler(a.handler.function(resetWorkspace)),
   })
   .authorization((allow) => [
     allow.resource(processDocument),
     allow.resource(copilotChat),
     allow.resource(approvalAction),
+    allow.resource(resetWorkspace),
   ]);
 
 export type Schema = ClientSchema<typeof schema>;
@@ -395,7 +414,7 @@ export const data = defineData({
 
 ---
 
-### 4.4 Especificación de las 4 AWS Lambdas
+### 4.4 Especificación de las 5 AWS Lambdas
 
 | Función | Ubicación | `resourceGroupName` | Runtime / Logs | Timeout / Memoria | Responsabilidad principal |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -403,6 +422,7 @@ export const data = defineData({
 | `process-document` | `amplify/functions/process-document/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `120 s` / `512 MB` | Pipeline completo: S3 → SHA-256 → Dedup → Textract / Fallback PDF → Bedrock Model Routing + Cruce Contrato vs. Factura → AppSync + SNS + CloudWatch. |
 | `copilot-chat` | `amplify/functions/copilot-chat/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `60 s` / `512 MB` | Recupera documentos/contratos/hallazgos de AppSync/DDB, ejecuta `ConverseCommand` en Bedrock Nova Pro con grounding y citas clicables, guarda `CopilotMessage` y `TelemetryMetric`. |
 | `approval-action` | `amplify/functions/approval-action/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `30 s` / `256 MB` | Verifica `FINANCE_APPROVER`, actualiza `Document`, registra `AuditEvent` inmutable y notifica vía SNS. |
+| `reset-workspace` | `amplify/functions/reset-workspace/` | `'data'` | Node 22 · JSON (`info`, `2 weeks`) | `60 s` / `256 MB` | Autoriza `OPERATOR` o `FINANCE_APPROVER`, limpia los 5 modelos vía AppSync IAM y elimina objetos bajo `documents/*` en S3 sin tocar Cognito ni SNS. |
 
 - **Configuración transversal (`Node 22` + CloudWatch JSON):** Todas las 4 funciones ejecutan sobre `runtime: 22` con `logging: { format: 'json', level: 'info', retention: '2 weeks' }` en sus respectivos `resource.ts`.
 - **Capa compartida (`amplify/functions/shared/`):** Módulos puros y utilidades de infraestructura compartidos por las Lambdas bajo `amplify/functions/` (probados de forma aislada en `tests/unit/` sin mocks del SDK de AWS):
@@ -502,6 +522,10 @@ export const data = defineData({
    - **SNS:** `sns:Publish` sobre `alertsTopic.topicArn`.
    - **AppSync:** otorgado automáticamente mediante `allow.resource(approvalAction)`.
 
+4. **`reset-workspace`**
+   - **S3:** `s3:ListBucket` sobre `bucket.bucketArn` (condición `StringLike` en `s3:prefix: ['documents/*']`) y `s3:DeleteObject` sobre `${bucket.bucketArn}/documents/*`.
+   - **AppSync:** otorgado automáticamente mediante `allow.resource(resetWorkspace)` para eliminar los registros de los 5 modelos y propagar actualizaciones en tiempo real por suscripciones.
+
 ### 6.2 Esqueleto normativo de `amplify/backend.ts`
 
 ```typescript
@@ -517,6 +541,7 @@ import { data } from './data/resource';
 import { processDocument } from './functions/process-document/resource';
 import { copilotChat } from './functions/copilot-chat/resource';
 import { approvalAction } from './functions/approval-action/resource';
+import { resetWorkspace } from './functions/reset-workspace/resource';
 
 const backend = defineBackend({
   auth,
@@ -525,6 +550,7 @@ const backend = defineBackend({
   processDocument,
   copilotChat,
   approvalAction,
+  resetWorkspace,
 });
 
 // Stack dedicado de alertas SNS para mantener un DAG sin ciclos entre stacks.
@@ -580,6 +606,27 @@ backend.copilotChat.resources.lambda.addToRolePolicy(bedrockPolicy);
 
 backend.approvalAction.resources.lambda.addToRolePolicy(snsPolicy);
 backend.approvalAction.addEnvironment('ALERT_TOPIC_ARN', alertsTopic.topicArn);
+
+const resetLambda = backend.resetWorkspace.resources.lambda;
+resetLambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['s3:ListBucket'],
+    resources: [backend.storage.resources.bucket.bucketArn],
+    conditions: {
+      StringLike: { 's3:prefix': ['documents/*'] },
+    },
+  })
+);
+resetLambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ['s3:DeleteObject'],
+    resources: [`${backend.storage.resources.bucket.bucketArn}/documents/*`],
+  })
+);
+backend.resetWorkspace.addEnvironment(
+  'DOCUMENTS_BUCKET_NAME',
+  backend.storage.resources.bucket.bucketName
+);
 
 // Stack dedicado para la regla EventBridge S3 -> Lambda (depende de storage y data en un solo sentido).
 const eventsStack = backend.createStack('docops-events');

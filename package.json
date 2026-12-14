@@ -17,7 +17,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "generate:demo-docs": "node scripts/generate-demo-docs.mjs",
-    "seed:demo-users": "node scripts/seed-demo-users.mjs"
+    "seed:demo-users": "node scripts/seed-demo-users.mjs",
+    "reset:workspace": "node scripts/reset-workspace.mjs"
   },
   "dependencies": {
     "aws-amplify": "^6.22.2",
