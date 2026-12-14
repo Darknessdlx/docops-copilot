@@ -155,14 +155,14 @@ Este plan divide el desarrollo en **4 bloques secuenciales**, pensados para ejec
 - [x] **4.2 Auditoría de seguridad y limpieza Git:**
   - Revisar `git status` y `git diff` para confirmar cero secretos, cero `.env.local`, cero `amplify_outputs.json` con datos indeseados y cero código muerto.
   - Correr `npm run test` y `npm run build`.
-- [ ] **4.3 Publicación en GitHub + Amplify Hosting (con guía en `docs/AWS_SETUP.md`):**
+- [x] **4.3 Publicación en GitHub + Amplify Hosting (con guía en `docs/AWS_SETUP.md`):**
   - Conectar repositorio en AWS Amplify Hosting (`us-east-1`), configurar variables de entorno (`VITE_DEMO_*`, `BEDROCK_*`, `ALERT_EMAIL`) y ejecutar despliegue productivo.
   - Sembrar cuentas demo sobre el User Pool de producción usando `scripts/seed-demo-users.mjs`.
   - Confirmar suscripción SNS de producción en el correo configurado.
-- [ ] **4.4 Documentación y entregables del hackathon:**
+- [x] **4.4 Documentación y entregables del hackathon:**
   - `README.md` completo en español: descripción del problema, propuesta de valor, tabla de los 11 servicios AWS, diagrama Mermaid de arquitectura, instrucciones reproducibles con `npm`, capturas de pantalla reales de la app desplegada y guía rápida de prueba para el jurado.
   - `docs/video-demo-script.md`: guion cronometrado de **3 minutos exactos** alineado con cada porcentaje de la rúbrica.
-- [ ] **4.5 Smoke test final en URL pública de Amplify Hosting:** Repetir flujo completo Operador → Kit Demo → Finanzas → Copiloto → Telemetría en la URL productiva.
+- [x] **4.5 Smoke test final en URL pública de Amplify Hosting:** Repetir flujo completo Operador → Kit Demo → Finanzas → Copiloto → Telemetría en la URL productiva.
 
 ### Criterios de Verificación del Bloque 4
 - Despliegue verde en AWS Amplify Hosting (`us-east-1`) accesible públicamente sin errores en consola del navegador.

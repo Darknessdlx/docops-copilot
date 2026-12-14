@@ -10,12 +10,12 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | :--- | :--- |
 | **Proyecto** | DocOps Copilot (Hackathon AWS Amplify + Código Facilito) |
 | **Vertical** | Copilotos inteligentes (Financiero y Contractual para PyMEs) |
-| **Bloque activo** | **Bloque 4 en progreso — Lote 4A completado (puntos 4.1 y 4.2); siguiente: Lote 4B (Despliegue GitHub + Amplify Hosting `us-east-1`, siembra prod y smoke test)** |
-| **Estado actual** | Rediseño integral UX/UI completado el 2026-12-13 (previo a **Lote 4B**): shell *Ruled T-Frame* (`WorkspaceShell.tsx`), vista *Audit-First* (`KpiStrip` en tira `1px`, `UploadModal`, `DemoKitBanner`, `DocumentPipelineTable` con señal de sobrecobro, menú oscuro de ordenamiento y filas responsivas `< lg`), Inspector *Split-Screen* (`DocumentDetailDrawer` con visor S3 + pestañas + footer sticky RBAC), Copiloto *Split* (`CopilotPanel` con `copilotMarkdown.ts` + rail de cartera), `LoginView` centrado ultraminimalista con checklist en vivo `passwordPolicy.ts` y accesos RBAC en 1 clic, y micro-armonización de `AwsTelemetryView`; `21/21` suites Vitest (`214/214`), `npm run typecheck` y `npm run build` en verde; listo para **Lote 4B** |
+| **Bloque activo** | **Bloque 4 completado — Proyecto 100% desplegado en producción (`us-east-1`) y entregables listos** |
+| **Estado actual** | Bloques 0–4 completados el 2026-12-13: despliegue productivo en **AWS Amplify Hosting Gen 2** (`us-east-1`, `https://main.d2t6gx5jglrwdx.amplifyapp.com`) con `14/14` stacks CloudFormation en `CREATE_COMPLETE`, cuentas RBAC sembradas en Cognito prod vía `--user-pool-id`, smoke test E2E en URL pública verificado (`OPERATOR` + Escenario Demo `3/3` + `+$350.00 USD` sobrecobro + `388 ms / $0.0000 USD` dedup SHA-256 + `FINANCE_APPROVER` rechazo con `4` alertas SNS confirmadas en CloudWatch Logs y Gmail + Copiloto Nova Pro con `3` citas + Telemetría Recharts de `11` servicios AWS), `21/21` suites Vitest (`214/214`), `npm run build` en verde, `README.md` completo con `7` capturas reales y guion de video demo `docs/video-demo-script.md` listos |
 | **Región AWS objetivo** | `us-east-1` |
 | **Perfil AWS CLI local** | `docops-dev` |
 | **Modelos Bedrock** | Rápido: `us.amazon.nova-lite-v1:0` · Razonamiento: `us.amazon.nova-pro-v1:0` |
-| **URL Producción (Amplify)** | *(Pendiente — Bloque 4)* |
+| **URL Producción (Amplify)** | `https://main.d2t6gx5jglrwdx.amplifyapp.com` |
 
 ---
 
@@ -31,7 +31,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 - [x] Primer `npx ampx sandbox --profile docops-dev` completado (Bloque 1)
 - [x] Suscripción SNS `DocOpsAlertsTopic` confirmada en email (Bloque 1)
 - [x] `.env.local` creado y usuarios demo sembrados en Cognito sandbox (Bloque 2)
-- [ ] App conectada en AWS Amplify Hosting `us-east-1` y usuarios sembrados en prod (Bloque 4)
+- [x] App conectada en AWS Amplify Hosting `us-east-1` y usuarios sembrados en prod (Bloque 4)
 
 ---
 
@@ -43,7 +43,7 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 | **1** | Scaffolding + Backend Core Amplify Gen 2 | **Completado** | 2026-12-12 | OK | — | Sandbox `us-east-1` OK (11/11 + smoke test `S3→EB→Lambda→CW`) | Lotes 1A, 1B y 1C (1.1–1.11) completados; `auth`, `storage`, `data`, 4 Lambdas Node 22, SNS y EventBridge desplegados sin ciclos |
 | **2** | Pipeline IA Serverless + Lambdas + Tests Puros | **Completado** | 2026-12-12 | OK | OK (`102/102`) | E2E real `us-east-1` OK (Contract +\$350 Overcharge + Dedup \$0 + Copilot + RBAC + SNS + CW) | Puntos 2.1–2.7 completados; 3 Lambdas + 9 suites Vitest + PNGs demo + validación integral sobre `ampx sandbox` |
 | **3** | Frontend Dark Cloud/FinOps 100% Español | **Completado** | 2026-12-13 | OK | OK (`181/181`) | E2E navegador real OK (`OPERATOR` + Kit Demo + Copiloto + Telemetría + RBAC `FINANCE_APPROVER`) | Puntos 3.1–3.7 (Lotes 3A–3C) + pulido visual integral en 11 archivos UI; `8` nuevas suites Vitest (`79` pruebas frontend puras) |
-| **4** | Producción Amplify Hosting + Entregables | **En progreso (Lote 4A completado)** | 2026-12-13 | OK | OK (`196/196`) | *(Pendiente — Lote 4B)* | Puntos 4.1 y 4.2 completados (`amplify.yml`, soporte prod en `seed-demo-users`, auditoría Git/IAM); listos para Lote 4B (`git push` + Amplify Hosting) |
+| **4** | Producción Amplify Hosting + Entregables | **Completado** | 2026-12-13 | OK | OK (`214/214`) | Prod Amplify Hosting `us-east-1` OK (`14/14` stacks, E2E + `4` alertas SNS) | Puntos 4.1–4.5 completados (Lotes 4A, 4B y 4C): `amplify.yml`, URL pública productiva, `README.md`, 7 capturas reales y guion de 3:00 min |
 
 ---
 
@@ -176,23 +176,21 @@ Este archivo es la **memoria viva entre conversaciones**. Cada sesión debe leer
 ---
 
 ### Bloque 4 — Producción en Amplify Hosting + Pulido + Entregables
-- **Estado:** En progreso — **Lote 4A completado el 2026-12-13** (puntos **4.1** y **4.2**); pendientes Lote 4B (**4.3** y **4.5**) y Lote 4C (**4.4**).
-- **Archivos creados/modificados (Lote 4A):**
-  - **CI/CD e higiene Git:** `amplify.yml` (nuevo — Node 22 vía `nvm`, `npm ci --cache .npm --prefer-offline`, `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID`, `npm run test`, `npm run build`, `artifacts.baseDirectory: dist`, `cache.paths: ['.npm/**/*']`), `.gitignore` (agrega `.npm/` manteniendo `package-lock.json` versionado).
-  - **Siembra Cognito desacoplada para producción:** `scripts/seedDemoUsersConfig.mjs` (nuevo — módulo puro de flags CLI, parseo `.env`, validación de formato `<region>_<id>` y precedencia `CLI > env > defaults`), `scripts/seedDemoUsersConfig.d.mts` (nuevo — declaraciones TypeScript estrictas para Vitest/TS 5.8 bajo `moduleResolution: "bundler"`), `scripts/seed-demo-users.mjs` (modificado — soporta `--user-pool-id` / `COGNITO_USER_POOL_ID`, `--region` / `AWS_REGION`, `--outputs` / `AMPLIFY_OUTPUTS_PATH`, `--env` / `SEED_ENV_FILE` y `--profile`, sin requerir `amplify_outputs.json` al apuntar a producción) y `tests/unit/seedDemoUsersConfig.test.ts` (nuevo — `15` pruebas unitarias puras).
-  - **Documentación:** `docs/AWS_SETUP.md` (guía completa Bloque 4 con Service Role `AmplifyBackendDeployFullAccess` + cadena `CDKToolkit` cubriendo `docops-alerts` SNS y `docops-events` EventBridge, tabla exacta de Environment Variables y comandos PowerShell 5.1 para sembrar producción), `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/PROGRESS.md`.
-- **Resultados de verificación (Lote 4A):**
-  - Scripts CLI: `node --check scripts/seedDemoUsersConfig.mjs` (`0`), `node --check scripts/seed-demo-users.mjs` (`0`) y `node scripts/seed-demo-users.mjs --help` (`0`).
-  - `npm run test`: salida `0` — **`18/18` suites (`196/196` pruebas en verde, `0` fallos, `0` skipped, `0` `vi.mock`)**.
-  - `npm run build`: salida `0` (`typecheck:app`, `typecheck:backend`, `typecheck:tests` y `vite build` `3773` módulos en `16.63s` → `dist/` limpio).
-  - **Auditoría de seguridad, código muerto e IAM (`us-east-1`):**
-    - Verificado en AWS IAM que `AmplifyBackendDeployFullAccess` (`v9`) otorga `sts:AssumeRole` sobre `cdk-*-*` y acceso SSM a `/cdk-bootstrap/*`, ejecutando los 5 stacks (`auth`, `docops-alerts`, `storage`, `data`, `docops-events`) vía `CDKToolkit` (`v34`), mientras `AdministratorAccess-Amplify` (`v12`) omite `/cdk-bootstrap/*`.
-    - `0` secretos, `0` `any`, `0` `@ts-ignore`/`@ts-expect-error`, `0` `vi.mock`, `0` archivos muertos; redactado User Pool ID del sandbox en `docs/PROGRESS.md` (`us-east-1_<sandbox-pool>`); `.env.local`, `.env.prod.local`, `amplify_outputs.json`, `amplify_outputs.prod.json`, `.npm/`, `pnpm-lock.yaml` y `yarn.lock` ignorados en Git, con `package-lock.json` versionado; sin cambios en `README.md` ni `docs/video-demo-script.md`.
-- **Resultados pendientes (Lotes 4B y 4C):**
-  - Deploy Amplify Hosting (`us-east-1`): *(pendiente — Lote 4B)*
-  - Smoke test E2E URL pública: *(pendiente — Lote 4B)*
-  - Entregables (`README.md`, diagrama, `docs/video-demo-script.md`, capturas): *(pendiente — Lote 4C tras capturas de Lote 4B)*
-- **Próximo paso exacto (Lote 4B):** hacer `git commit` y `git push` a GitHub, conectar el repositorio en **AWS Amplify Hosting (`us-east-1`)** siguiendo `docs/AWS_SETUP.md`, configurar variables de entorno y Service Role (`AmplifyBackendDeployFullAccess`), sembrar usuarios demo en el User Pool productivo, confirmar suscripción SNS de producción, ejecutar smoke test E2E y tomar capturas reales de la URL pública antes de iniciar el **Lote 4C**.
+- **Estado:** Completado el 2026-12-13 (Lotes **4A**, **4B** y **4C** / puntos **4.1–4.5**).
+- **Archivos creados/modificados:**
+  - **Lote 4A (`96a3a52` — CI/CD, higiene Git, siembra prod y guías):** `amplify.yml`, `.gitignore`, `scripts/seedDemoUsersConfig.mjs`, `scripts/seedDemoUsersConfig.d.mts`, `scripts/seed-demo-users.mjs`, `tests/unit/seedDemoUsersConfig.test.ts`, `docs/AWS_SETUP.md`, `docs/ARCHITECTURE.md`.
+  - **Lote 4B (`584bf42` — Despliegue productivo en AWS Amplify Hosting Gen 2 `us-east-1`):** `package-lock.json` (sincronizado con `npm install --package-lock-only` para resolver `@aws-amplify/plugin-types` / `@aws-cdk/toolkit-lib` en `npm ci`) y `amplify.yml` (limpieza de `default-packages` de `nvm` para acelerar instalación de Node `v22.24.0`).
+  - **Lote 4C (Entregables y cierre):** `README.md` (documentación completa en español, problema, propuesta de valor, guía para el jurado, diagrama Mermaid, tabla de los 11 servicios AWS, 7 capturas reales e instrucciones reproducibles con `npm`), `docs/video-demo-script.md` (guion cronometrado de `3:00` minutos alineado a la rúbrica), `docs/screenshots/01-login-cognito-rbac.png` .. `07-sns-email-alert.jpg`, `docs/PLAN.md` y `docs/PROGRESS.md`.
+- **Resultados de verificación en producción (`us-east-1`) y local:**
+  - **Deploy Amplify Hosting Gen 2 (`d2t6gx5jglrwdx`, rama `main`):** Implementación `#2` (`584bf42`) completada en verde (`9 min 58 s`); `14/14` stacks CloudFormation en `CREATE_COMPLETE` (`auth`, `docops-alerts`, `storage`, `data` + 8 nested stacks y `docops-events`); URL pública activa en `https://main.d2t6gx5jglrwdx.amplifyapp.com`.
+  - **Siembra Cognito y SNS productivo:** cuentas `OPERATOR` y `FINANCE_APPROVER` sembradas vía `node scripts/seed-demo-users.mjs --user-pool-id "us-east-1_<PROD_POOL_ID>" --region us-east-1 --profile docops-dev` (`source: --user-pool-id`); suscripción Email a `DocOpsAlertsTopic` confirmada (`Confirmed`).
+  - **Smoke test E2E en URL pública (`https://main.d2t6gx5jglrwdx.amplifyapp.com`):**
+    1. **`OPERATOR` + Escenario Demo Real (`3/3`):** `Contrato CloudHosting LATAM` (`$1,200.00 USD` tope, `Alto 75`, `7.45 s`, `$0.0044 USD`), `Factura CloudHosting CH-2026-0891` (`$1,550.00 USD`, sobrecobro `+$350.00 USD / +29.17%`, cargo sin OC `$136.21 USD`, `Crítico 90`, `7.46 s`, `$0.0136 USD`), y `Factura CloudHosting CH-2026-0891 (reenvío)` (`Duplicado SHA-256`, `388 ms`, `$0.0000 USD` IA, ahorro `$0.0120 USD`); bloqueo RBAC verificado en Drawer.
+    2. **`FINANCE_APPROVER` + Amazon SNS + CloudWatch:** rechazo ejecutado con comentario en `Factura CloudHosting CH-2026-0891`; confirmados en CloudWatch Logs de producción `3` eventos `SNS_ALERT_PUBLISHED` (`process-document`) + `1` `SNS_NOTIFICATION_PUBLISHED` (`approval-action`) y recepción real de los 4 correos en Gmail.
+    3. **Copiloto IA (`Amazon Nova Pro`):** resumen grounded en `4.96 s` (`3,097` tokens: `2,519` entrada / `578` salida) con `3` fuentes documentales clicables.
+    4. **Telemetría AWS (`Recharts`):** `6` eventos registrados, latencia promedio `2.42 s`, `9,538` tokens (`$0.0218 USD` costo IA real vs. `$0.0120 USD` ahorro caché = `35.5%` ahorro), distribución `Nova Lite 33.3% / Nova Pro 50.0% / Caché SHA-256 16.7%` y `11/11` servicios AWS activos.
+  - **`npm run test` y `npm run build`:** verificados en verde (`21/21` suites Vitest, `214/214` pruebas puras, `0` `vi.mock`, `typecheck` + `vite build` limpios).
+- **Próximo paso exacto:** commitear y subir el **Lote 4C** a `main` en GitHub, y grabar el video demo de `3:00` minutos siguiendo `docs/video-demo-script.md`.
 
 ---
 
